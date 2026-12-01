@@ -52,7 +52,7 @@ from .diagnostics import (
 from .framer import ASCII_LF, AsciiFramer, DroppedFrame, Frame, RtuFramer
 from .pty_port import PTY_PORT, PtyPort
 from .pdu import describe_request, describe_response, exception_response, handle_pdu, is_write
-from .server import UNIT_ID_MODES, PduHandler, Resolver, TraceEvent, encode_response
+from .server import UNIT_ID_MODES, PduHandler, Resolver, TraceEvent, encode_response, make_trace_event
 from .store import UnitStore
 
 PARITIES = ("E", "N", "O")
@@ -269,13 +269,13 @@ class ModbusSerialServer:
 
     # ---------------------------------------------------------- loop thread
     def _emit(self, direction: str, raw: bytes, unit_id, fc, summary: str,
-              exception_code: int | None = None, error: str | None = None, fault: dict | None = None) -> None:
+              exception_code: int | None = None, error: str | None = None, fault: dict | None = None,
+              req: bytes | None = None, resp: bytes | None = None) -> None:
         if self.trace is None:
             return
-        ev = TraceEvent(time.time(), self.listener_id, self.port, direction, raw.hex(" "),
-                        unit_id, fc, summary, exception_code, error, fault)
         with contextlib.suppress(Exception):
-            self.trace(ev)
+            self.trace(make_trace_event(self.listener_id, self.port, direction, raw, unit_id, fc, summary,
+                                        exception_code, error, fault, req, resp))
 
     def unit_diagnostics(self, unit_id: int) -> UnitDiagnostics:
         """Server-level diagnostic counters / event log of one unit on this listener."""
@@ -338,15 +338,15 @@ class ModbusSerialServer:
             pdu, uid = item.pdu, item.unit_id
             fc = pdu[0] if pdu else None
             if not pdu or uid > SERIAL_MAX_UNIT:
-                self._emit("rx", item.raw, uid, fc, describe_request(pdu))
+                self._emit("rx", item.raw, uid, fc, describe_request(pdu), req=pdu)
                 continue
             if uid == 0:
-                self._emit("rx", item.raw, uid, fc, describe_request(pdu))
+                self._emit("rx", item.raw, uid, fc, describe_request(pdu), req=pdu)
                 self._broadcast(pdu)
                 continue
             store = self.resolver(self.default_unit if self.unit_id_mode == "any" else uid)
             if store is None:  # another device on the line: only the bus message counter
-                self._emit("rx", item.raw, uid, fc, describe_request(pdu))
+                self._emit("rx", item.raw, uid, fc, describe_request(pdu), req=pdu)
                 continue
             diag = self.unit_diagnostics(store.unit_id)
             diag.server_message = inc(diag.server_message)
@@ -364,7 +364,8 @@ class ModbusSerialServer:
             hit = None
             if self.faults is not None:
                 hit = self.faults.evaluate(self.listener_id, self.framer, uid, pdu)
-            self._emit("rx", item.raw, uid, fc, describe_request(pdu), fault=hit.info if hit is not None else None)
+            self._emit("rx", item.raw, uid, fc, describe_request(pdu), fault=hit.info if hit is not None else None,
+                       req=pdu)
             r = None
             if hit is not None and hit.action in ("no_response", "disconnect"):
                 diag.account(fc, None, completed=False)
@@ -379,13 +380,14 @@ class ModbusSerialServer:
                 continue
             raw = encode_response(self.framer, 0, uid, resp, hit)
             if hit is not None and hit.delay and self._loop is not None:
-                self._loop.call_later(hit.delay, self._send, raw, uid, resp, hit)
+                self._loop.call_later(hit.delay, self._send, raw, uid, resp, hit, pdu)
             else:
-                self._send(raw, uid, resp, hit)
+                self._send(raw, uid, resp, hit, pdu)
 
-    def _send(self, raw: bytes, unit_id: int, resp: bytes, hit=None) -> None:
+    def _send(self, raw: bytes, unit_id: int, resp: bytes, hit=None, req: bytes | None = None) -> None:
         if self._serial is None:
             return
         summary, exc = describe_response(resp)
-        self._emit("tx", raw, unit_id, resp[0] & 0x7F, summary, exc, fault=hit.info if hit is not None else None)
+        self._emit("tx", raw, unit_id, resp[0] & 0x7F, summary, exc, fault=hit.info if hit is not None else None,
+                   req=req, resp=resp)
         self._tx.put(raw)

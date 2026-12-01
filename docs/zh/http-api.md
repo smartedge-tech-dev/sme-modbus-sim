@@ -12,7 +12,7 @@ Web UI 使用的就是这套 API，你也可以用脚本调用。所有路由都
 | GET | `/api/config` | 以 YAML 获取当前配置 |
 | PUT | `/api/config` | 替换配置（请求体为 YAML）；无效配置会连同原因一起被拒绝 |
 | POST | `/api/config/save` | 把当前配置写回配置文件 |
-| GET | `/api/trace` | 最近的 Modbus 请求 / 响应；查询参数 `limit`、`unit`、`fc`、`listener` |
+| GET | `/api/trace` | 最近的 Modbus 请求 / 响应；查询参数 `limit`、`unit`、`fc`、`listener`、`point` |
 | GET | `/api/stats` | 请求计数 |
 | GET | `/api/version` | 模拟器版本 |
 | WS | `/ws` | 数值变化、通信记录和事件的实时推送 |
@@ -22,6 +22,31 @@ curl -X POST http://127.0.0.1:8081/api/devices/PCS-1/points/p_setpoint/write \
      -H "Content-Type: application/json" -d '{"value": 20}'
 ```
 
+
+## 流量记录
+
+`/api/trace` 的每条记录（WebSocket `{"type": "trace"}` 消息中的记录相同）保留原有字段
+（`ts`、`listener_id`、`peer`、`direction`、`raw`、`unit_id`、`function_code`、`summary`、`exception_code`、
+`error`、`fault`），并新增：
+
+| 字段 | 说明 |
+|---|---|
+| `table`、`address`、`count` | 请求的数据范围（`coil` / `discrete` / `input` / `holding`）。rx 记录在写请求时给出写范围（FC17 取写部分），tx 记录在读请求时给出读范围。没有数据范围的请求为 `null` |
+| `hits` | 该范围内的点位，按事件发生时解码；`[]` = 范围内没有点位，`null` = 无法解码（无数据范围、异常响应、未知 unit、广播、错误） |
+| `hits_more` | 仅当命中超过 32 个点位时出现：未放入 `hits` 的数量 |
+
+`hits` 的每一项：`point`、`device`、`table`、`address`、`registers`、`coverage`（`full` / `partial`），
+以及 `bit`（bit 点位）、`units`、`words`（请求 / 响应中落在该点位上的寄存器值或位）、
+`value`（按 `scale`、`offset`、`scale_ref` 换算后的值，仅 `full` 时给出）、`label`（enum 标签）、
+`first_word_index`（仅 `partial`：第一个被覆盖的寄存器在点位内的序号）。
+
+- 读：rx 记录只列点位，tx 记录带响应中的值。
+- 写：rx 记录带写入的值（FC16 掩码写只列点位）。
+- 请求只覆盖多寄存器点位的一部分（例如 `float32` 的一个字）时标为 `partial`，不解码数值。部分写入会被设备以异常 02 拒绝。
+
+`GET /api/trace?point=p_ac` 只返回命中点位名包含该文本（不区分大小写）的记录。
+WebSocket 推送流量记录每秒最多一次、每条消息最多 100 条；突发流量中较早的记录不进入实时推送（`"dropped": n`），
+但仍保留在 `/api/trace` 中。
 
 ## Excel 与用户模板
 

@@ -7,6 +7,7 @@ function code supported (01) -> quantity / byte count / value (03) -> address (0
 from __future__ import annotations
 
 import struct
+from typing import NamedTuple
 
 from .constants import (
     COIL_OFF,
@@ -263,3 +264,65 @@ def describe_response(pdu: bytes) -> tuple[str, int | None]:
     if (fc in _READ_TABLES or fc in (0x0C, 0x11, 0x17)) and len(pdu) >= 2:
         return f"FC{fc:02X} ok {pdu[1]} bytes", None
     return f"FC{fc:02X} ok", None
+
+
+class RequestRange(NamedTuple):
+    """One register / bit range addressed by a request PDU (for trace decoding)."""
+
+    table: str
+    address: int
+    count: int
+    values: list[int] | None = None  # words / bits carried by a write request; None for reads and FC16
+
+
+def parse_request(pdu: bytes | None) -> tuple[RequestRange | None, RequestRange | None]:
+    """``(read range, write range)`` of a data-access request PDU; ``(None, None)`` for anything else.
+
+    Never raises: malformed or truncated PDUs simply yield no range (the trace must not affect request handling).
+    """
+    try:
+        return _parse_request(pdu)
+    except Exception:  # noqa: BLE001 - decoding is best effort
+        return None, None
+
+
+def _parse_request(pdu: bytes | None) -> tuple[RequestRange | None, RequestRange | None]:
+    if not pdu or len(pdu) < 5:
+        return None, None
+    fc = pdu[0]
+    a, b = struct.unpack(">HH", pdu[1:5])
+    if fc in _READ_TABLES:
+        return RequestRange(_READ_TABLES[fc], a, b), None
+    if fc == 0x05:
+        return None, RequestRange(TABLE_COIL, a, 1, [1 if b == COIL_ON else 0])
+    if fc == 0x06:
+        return None, RequestRange(TABLE_HOLDING, a, 1, [b])
+    if fc == 0x0F and len(pdu) >= 6:
+        data = pdu[6:6 + pdu[5]]
+        values = unpack_bits(data, b) if len(data) * 8 >= b else None
+        return None, RequestRange(TABLE_COIL, a, b, values)
+    if fc == 0x10 and len(pdu) >= 6:
+        data = pdu[6:6 + pdu[5]]
+        values = list(struct.unpack(f">{b}H", data)) if len(data) == 2 * b else None
+        return None, RequestRange(TABLE_HOLDING, a, b, values)
+    if fc == 0x16:
+        return None, RequestRange(TABLE_HOLDING, a, 1)
+    if fc == 0x17 and len(pdu) >= 10:
+        wa, wq = struct.unpack(">HH", pdu[5:9])
+        data = pdu[10:10 + pdu[9]]
+        values = list(struct.unpack(f">{wq}H", data)) if len(data) == 2 * wq else None
+        return RequestRange(TABLE_HOLDING, a, b), RequestRange(TABLE_HOLDING, wa, wq, values)
+    return None, None
+
+
+def response_values(rng: RequestRange, resp: bytes | None) -> list[int] | None:
+    """Words / bits of a normal read response for ``rng`` (FC01-04, FC17); None when they cannot be taken."""
+    try:
+        if not resp or resp[0] & 0x80 or len(resp) < 2:
+            return None
+        data = resp[2:2 + resp[1]]
+        if rng.table in (TABLE_COIL, TABLE_DISCRETE):
+            return unpack_bits(data, rng.count) if len(data) * 8 >= rng.count else None
+        return list(struct.unpack(f">{rng.count}H", data)) if len(data) == 2 * rng.count else None
+    except Exception:  # noqa: BLE001 - decoding is best effort
+        return None

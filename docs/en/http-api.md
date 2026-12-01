@@ -12,7 +12,7 @@ The web UI uses this API; you can script against it too. All routes are served o
 | GET | `/api/config` | The current configuration as YAML |
 | PUT | `/api/config` | Replace the configuration (YAML body); invalid files are rejected with the reason |
 | POST | `/api/config/save` | Write the current configuration back to the config file |
-| GET | `/api/trace` | Recent Modbus requests / responses; query `limit`, `unit`, `fc`, `listener` |
+| GET | `/api/trace` | Recent Modbus requests / responses; query `limit`, `unit`, `fc`, `listener`, `point` |
 | GET | `/api/stats` | Request counters |
 | GET | `/api/version` | Simulator version |
 | WS | `/ws` | Live stream of value changes, trace entries and events |
@@ -22,6 +22,32 @@ curl -X POST http://127.0.0.1:8081/api/devices/PCS-1/points/p_setpoint/write \
      -H "Content-Type: application/json" -d '{"value": 20}'
 ```
 
+
+## Trace records
+
+Each `/api/trace` entry (and each entry of a WebSocket `{"type": "trace"}` message) keeps the original fields
+(`ts`, `listener_id`, `peer`, `direction`, `raw`, `unit_id`, `function_code`, `summary`, `exception_code`,
+`error`, `fault`) and adds:
+
+| Field | Description |
+|---|---|
+| `table`, `address`, `count` | Data range of the request (`coil` / `discrete` / `input` / `holding`). An rx entry gives the write range when the request writes (FC17: the write part), a tx entry the read range when it reads. `null` for requests without a data range |
+| `hits` | Points in that range, decoded at the time of the event; `[]` = the range holds no point, `null` = not decodable (no data range, exception response, unknown unit, broadcast, error) |
+| `hits_more` | Only when more than 32 points were hit: the number left out of `hits` |
+
+One `hits` item: `point`, `device`, `table`, `address`, `registers`, `coverage` (`full` / `partial`), plus
+`bit` (bit points), `units`, `words` (the register words / bits of the request or response that fall on the
+point), `value` (decoded with `scale`, `offset`, `scale_ref`; only for `full` coverage), `label` (enum label) and
+`first_word_index` (`partial` only: index inside the point of the first covered register).
+
+- Reads: the rx entry lists the points without values, the tx entry carries the values of the response.
+- Writes: the rx entry carries the written values (FC16 mask write: points only).
+- A request that covers only part of a multi-register point (e.g. one word of a `float32`) is marked
+  `partial` and never decoded into a value. Partial writes are rejected with exception 02 by the device.
+
+`GET /api/trace?point=p_ac` keeps the entries with a hit whose point name contains the text (case-insensitive).
+The WebSocket sends trace entries at most once per second and at most 100 per message; the older ones of a
+burst are left out of the live stream (`"dropped": n`) but stay in `/api/trace`.
 
 ## Excel and user templates
 
