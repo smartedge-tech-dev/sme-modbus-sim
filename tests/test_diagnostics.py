@@ -31,7 +31,7 @@ class Bus:
                                       framer=framer, faults=faults)
         self.srv._serial = object()
         self.sent = []
-        self.srv._send = lambda raw, uid, resp, hit=None: self.sent.append((uid, resp))
+        self.srv._send = lambda raw, uid, resp, hit=None, req=None: self.sent.append((uid, resp))
 
     def req(self, uid: int, pdu: bytes | str):
         pdu = bytes.fromhex(pdu) if isinstance(pdu, str) else pdu

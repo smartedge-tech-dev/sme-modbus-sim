@@ -32,12 +32,12 @@ import socket
 import ssl
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
 from .constants import ExceptionCode
 from .framer import AsciiFramer, DroppedFrame, Frame, MbapFramer, RtuFramer
-from .pdu import describe_request, describe_response, exception_response, handle_pdu, is_write
+from .pdu import describe_request, describe_response, exception_response, handle_pdu, is_write, parse_request
 from .store import UnitStore
 from .tls import HANDSHAKE_TIMEOUT_S, cert_role
 
@@ -60,6 +60,26 @@ class TraceEvent:
     exception_code: int | None = None
     error: str | None = None
     fault: dict | None = None  # {"rule": id, "action": name} when a fault rule fired
+    # data range of the request (rx: the write range when there is one, tx: the read range when there is one)
+    table: str | None = None
+    address: int | None = None
+    count: int | None = None
+    # PDUs behind the event, for point decoding by the trace consumer; not part of the JSON trace record
+    request_pdu: bytes | None = field(default=None, repr=False, compare=False)
+    response_pdu: bytes | None = field(default=None, repr=False, compare=False)
+
+
+def make_trace_event(listener_id: str, peer: str, direction: str, raw: bytes, unit_id, fc, summary: str,
+                     exception_code: int | None = None, error: str | None = None, fault: dict | None = None,
+                     req: bytes | None = None, resp: bytes | None = None) -> TraceEvent:
+    """Build a trace event; ``req`` / ``resp`` (request / response PDU) add the structured data range."""
+    ev = TraceEvent(time.time(), listener_id, peer, direction, raw.hex(" "), unit_id, fc, summary,
+                    exception_code, error, fault, request_pdu=req, response_pdu=resp)
+    read, write = parse_request(req)
+    rng = (write or read) if direction == "rx" else (read or write)
+    if rng is not None:
+        ev.table, ev.address, ev.count = rng.table, rng.address, rng.count
+    return ev
 
 
 def encode_response(framer: str, transaction_id: int, unit_id: int, resp: bytes, hit=None) -> bytes:
@@ -177,13 +197,13 @@ class ModbusTcpServer:
 
     # ---------------------------------------------------------------- trace
     def _emit(self, peer: str, direction: str, raw: bytes, unit_id, fc, summary: str,
-              exception_code: int | None = None, error: str | None = None, fault: dict | None = None) -> None:
+              exception_code: int | None = None, error: str | None = None, fault: dict | None = None,
+              req: bytes | None = None, resp: bytes | None = None) -> None:
         if self.trace is None:
             return
-        ev = TraceEvent(time.time(), self.listener_id, peer, direction, raw.hex(" "),
-                        unit_id, fc, summary, exception_code, error, fault)
         with contextlib.suppress(Exception):
-            self.trace(ev)
+            self.trace(make_trace_event(self.listener_id, peer, direction, raw, unit_id, fc, summary,
+                                        exception_code, error, fault, req, resp))
 
     # -------------------------------------------------------------- routing
     def _resolve(self, unit_id: int) -> UnitStore | None:
@@ -276,12 +296,12 @@ class ModbusTcpServer:
             if self.authorizer is not None and fc is not None:
                 role = self._roles.get(writer)
                 if not self.authorizer.allowed(role, fc):
-                    self._emit(peer, "rx", item.raw, item.unit_id, fc, describe_request(item.pdu),
+                    self._emit(peer, "rx", item.raw, item.unit_id, fc, describe_request(item.pdu), req=item.pdu,
                                error=f"not authorized (role {role!r})" if role is not None else "not authorized (no role)")
                     resp = exception_response(fc, ExceptionCode.ILLEGAL_FUNCTION)
                     raw = encode_response(self.framer, item.transaction_id or 0, item.unit_id, resp)
                     summary, exc = describe_response(resp)
-                    self._emit(peer, "tx", raw, item.unit_id, fc & 0x7F, summary, exc)
+                    self._emit(peer, "tx", raw, item.unit_id, fc & 0x7F, summary, exc, req=item.pdu, resp=resp)
                     writer.write(raw)
                     await writer.drain()
                     continue
@@ -289,7 +309,8 @@ class ModbusTcpServer:
             if self.faults is not None and item.pdu and not (self.framer == "rtu_over_tcp" and item.unit_id == 0):
                 hit = self.faults.evaluate(self.listener_id, self.framer, item.unit_id, item.pdu)
             finfo = hit.info if hit is not None else None
-            self._emit(peer, "rx", item.raw, item.unit_id, fc, describe_request(item.pdu), fault=finfo)
+            self._emit(peer, "rx", item.raw, item.unit_id, fc, describe_request(item.pdu), fault=finfo,
+                       req=item.pdu)
             if hit is not None and hit.action == "disconnect":
                 return False
             if hit is not None and hit.action == "no_response":
@@ -304,7 +325,8 @@ class ModbusTcpServer:
             if hit is not None and hit.delay:
                 await asyncio.sleep(hit.delay)
             summary, exc = describe_response(resp)
-            self._emit(peer, "tx", raw, item.unit_id, resp[0] & 0x7F, summary, exc, fault=finfo)
+            self._emit(peer, "tx", raw, item.unit_id, resp[0] & 0x7F, summary, exc, fault=finfo,
+                       req=item.pdu, resp=resp)
             writer.write(raw)
             await writer.drain()
         return True

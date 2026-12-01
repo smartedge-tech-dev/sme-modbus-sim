@@ -494,9 +494,36 @@ function drawTrend() {
 
 function trFilter() {
   const u = $("trUnit").value.trim(), f = $("trFc").value.trim(), exc = $("trExc").checked;
+  const pt = $("trPoint").value.trim().toLowerCase();
   return (e) => (u === "" || e.unit_id === Number(u))
     && (f === "" || (e.function_code != null && (e.function_code & 0x7f) === Number(f)))
-    && (!exc || e.exception_code != null || !!e.error || !!e.fault);
+    && (!exc || e.exception_code != null || !!e.error || !!e.fault)
+    && (pt === "" || (e.hits || []).some((h) => h.point.toLowerCase().includes(pt)));
+}
+
+function fmtHitValue(h) {
+  const v = h.value;
+  if (v == null) return t("tr.hit.na");
+  if (typeof v === "number" && !Number.isInteger(v)) return String(+v.toPrecision(7));
+  return h.label != null ? `${v} (${h.label})` : String(v);
+}
+
+// Point chips of a trace row: name = value units; a partially covered point is flagged and never decoded.
+function trHits(e) {
+  if (!Array.isArray(e.hits)) return "";
+  if (!e.hits.length) {
+    return e.exception_code == null && !e.error ? `<span class="hit none">${esc(t("tr.hit.none"))}</span>` : "";
+  }
+  const chips = e.hits.map((h) => {
+    const where = `${h.device} · ${h.table} ${h.address}${h.bit != null ? `.${h.bit}` : ""} · ${h.registers} reg`;
+    if (h.coverage === "partial") {
+      return `<span class="hit partial" title="${esc(`${where}\n${t("tr.hit.partial.title")}`)}">${esc(h.point)} ⚠ ${esc(t("tr.hit.partial"))}</span>`;
+    }
+    const val = "value" in h ? ` = ${fmtHitValue(h)}${h.units ? ` ${h.units}` : ""}` : "";
+    return `<span class="hit" title="${esc(where)}">${esc(h.point + val)}</span>`;
+  });
+  if (e.hits_more) chips.push(`<span class="hit more">${esc(t("tr.hit.more", { n: e.hits_more }))}</span>`);
+  return `<div class="hits">${chips.join("")}</div>`;
 }
 
 function fmtTs(ts) {
@@ -517,7 +544,7 @@ function trRow(e) {
   tr.innerHTML = `<td>${fmtTs(e.ts)}</td><td>${esc(e.listener_id)}</td><td>${esc(e.peer)}</td>
     <td class="${e.direction === "rx" ? "rx" : "tx"}">${e.direction === "rx" ? "rx →" : "← tx"}</td>
     <td class="num">${e.unit_id ?? ""}</td><td class="num" title="${esc(fcTitle)}">${fc != null ? `${fc} <small>(0x${hex2(fc)})</small>` : ""}</td>
-    <td class="sum">${esc(sum)}</td><td class="hex">${esc(e.raw || "")}</td>`;
+    <td class="sum">${esc(sum)}${trHits(e)}</td><td class="hex">${esc(e.raw || "")}</td>`;
   return tr;
 }
 
@@ -535,7 +562,8 @@ function renderTraffic() {
 function trInfo(shown) {
   if (shown == null) shown = $("trBody").children.length;
   $("trInfo").textContent = t("tr.info", { shown, total: S.tr.length, max: MAX_TRACE })
-    + (S.trPaused ? ` · ${t("tr.paused", { n: S.trPending.length })}` : "");
+    + (S.trPaused ? ` · ${t("tr.paused", { n: S.trPending.length })}` : "")
+    + (S.trDropped ? ` · ${t("tr.dropped", { n: S.trDropped })}` : "");
   $("trCount").textContent = `(${S.tr.length})`;
 }
 
@@ -575,7 +603,7 @@ function exportTrace() {
 }
 
 async function loadTrace() {
-  try { S.tr = await api("GET", `/api/trace?limit=${MAX_TRACE}`); } catch (e) { toast(e.message); }
+  try { S.tr = await api("GET", `/api/trace?limit=${MAX_TRACE}`); S.trDropped = 0; } catch (e) { toast(e.message); }
   renderTraffic();
 }
 
@@ -1428,7 +1456,7 @@ function connect() {
     const msg = JSON.parse(ev.data);
     if (msg.type === "snapshot") setSnapshot(msg.data);
     else if (msg.type === "values") applyChanges(msg);
-    else if (msg.type === "trace") addTrace(msg.events || []);
+    else if (msg.type === "trace") { S.trDropped = (S.trDropped || 0) + (msg.dropped || 0); addTrace(msg.events || []); }
     else if (msg.type === "log") addLog(msg.event);
     else if (msg.type === "faults") { S.faults = msg.rules || []; renderFaults(); }
     else if (msg.type === "scan") onScanJob(msg.job);
@@ -1451,7 +1479,7 @@ $("search").oninput = (e) => { S.filter = e.target.value; renderDevices(); rende
 $("trendClose").onclick = closeTrend;
 document.querySelectorAll(".tabs .tab").forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
 $("bottomToggle").onclick = () => $("bottom").classList.toggle("collapsed");
-for (const id of ["trUnit", "trFc", "trExc"]) $(id).oninput = renderTraffic;
+for (const id of ["trUnit", "trFc", "trExc", "trPoint"]) $(id).oninput = renderTraffic;
 $("trPause").onclick = toggleTracePause;
 $("trClear").onclick = () => { S.tr = []; S.trPending = []; renderTraffic(); };
 $("trExport").onclick = exportTrace;

@@ -12,7 +12,7 @@ Web UI はこの API を利用しており、スクリプトからも呼び出�
 | GET | `/api/config` | 現在の設定を YAML で取得 |
 | PUT | `/api/config` | 設定を置き換え（ボディは YAML）。不正な場合は理由付きで拒否されます |
 | POST | `/api/config/save` | 現在の設定を設定ファイルへ書き戻し |
-| GET | `/api/trace` | 直近の Modbus 要求 / 応答。クエリ: `limit`, `unit`, `fc`, `listener` |
+| GET | `/api/trace` | 直近の Modbus 要求 / 応答。クエリ: `limit`, `unit`, `fc`, `listener`, `point` |
 | GET | `/api/stats` | 要求カウンター |
 | GET | `/api/version` | シミュレーターのバージョン |
 | WS | `/ws` | 値の変化、通信ログ、イベントのライブストリーム |
@@ -22,6 +22,32 @@ curl -X POST http://127.0.0.1:8081/api/devices/PCS-1/points/p_setpoint/write \
      -H "Content-Type: application/json" -d '{"value": 20}'
 ```
 
+
+## トレースレコード
+
+`/api/trace` の各エントリ（WebSocket の `{"type": "trace"}` メッセージ内も同じ）は従来のフィールド
+（`ts`, `listener_id`, `peer`, `direction`, `raw`, `unit_id`, `function_code`, `summary`, `exception_code`,
+`error`, `fault`）に加えて、次のフィールドを持ちます。
+
+| フィールド | 説明 |
+|---|---|
+| `table`, `address`, `count` | 要求のデータ範囲（`coil` / `discrete` / `input` / `holding`）。rx は書込み要求なら書込み範囲（FC17 は書込み側）、tx は読出し要求なら読出し範囲。データ範囲のない要求では `null` |
+| `hits` | その範囲にあるポイントを、イベント時点でデコードしたもの。`[]` = 範囲にポイントなし、`null` = デコード不可（データ範囲なし・例外応答・未知の unit・ブロードキャスト・エラー） |
+| `hits_more` | 32 を超えるポイントに当たった場合のみ。`hits` から省いた数 |
+
+`hits` の各要素: `point`, `device`, `table`, `address`, `registers`, `coverage`（`full` / `partial`）、
+および `bit`（bit ポイント）、`units`、`words`（そのポイントに掛かる要求 / 応答のレジスタ値・ビット）、
+`value`（`scale`, `offset`, `scale_ref` を適用した値。`full` のときのみ）、`label`（enum のラベル）、
+`first_word_index`（`partial` のみ。最初に含まれるレジスタのポイント内インデックス）。
+
+- 読出し: rx はポイント名のみ、tx が応答の値を持ちます。
+- 書込み: rx が書き込まれた値を持ちます（FC16 マスク書込みはポイントのみ）。
+- 複数レジスタのポイントの一部だけを含む要求（`float32` の 1 ワードなど）は `partial` とし、値はデコードしません。
+  部分書込みはデバイスが例外 02 で拒否します。
+
+`GET /api/trace?point=p_ac` は、ポイント名にその文字列を含む（大文字小文字を区別しない）ヒットを持つエントリだけを返します。
+WebSocket はトレースを最大 1 秒に 1 回、1 メッセージ最大 100 件で送ります。バーストの古い分はライブ配信から省かれます
+（`"dropped": n`）が、`/api/trace` には残ります。
 
 ## Excel とユーザーテンプレート
 

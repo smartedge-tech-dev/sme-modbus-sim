@@ -8,11 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Traffic panel decodes requests into points: each trace entry now carries the request range (`table`, `address`, `count`) and `hits` — the points in that range with their value decoded from the request (writes) or the response (reads), including `scale`, `offset` and SunSpec `scale_ref`. A request that covers only part of a multi-register point is shown as "partial" without a value. The panel shows the points as chips, can filter by point name, and JSONL export includes `hits`; `GET /api/trace` gains `?point=`. Existing trace fields are unchanged (see HTTP API > Trace records).
 - `sme-modbus-sim init [PATH] [--preset minimal|serial|demo] [--force]` writes a commented starter configuration (default `./sme-modbus-sim.yaml`; an existing file is only replaced with `--force`).
 - On start the simulator prints its Modbus listeners with the unit ids (devices) on each and one copyable `modpoll` command per listener (`0.0.0.0` shown as `127.0.0.1`).
 
 ### Changed
 
+- Live trace over the WebSocket is sent at most once per second with at most 100 entries per message; the older entries of a burst are counted in `dropped` and stay available in `GET /api/trace`.
 - A listener port or web UI port that is already in use now stops the start with one `error:` line naming the port and what to change (`listeners[].port` or `--http-port`), exit code 2, instead of a traceback (exit code 3) after the web UI URL was already printed.
 - Serial testing on one Windows PC moved from a long paragraph in the README and quick start to its own page (Getting started > Serial testing on Windows, English / Japanese / Chinese): option comparison, `serialloom-cli` steps and troubleshooting. The `port: pty` error on Windows now names SerialLoom and links to that page.
 - `--help` lists all transports (TCP, UDP, TLS, RTU over TCP, serial RTU / ASCII) and every subcommand, and explains that `--host` / `--http-port` are for the web UI while the Modbus ports are set under `listeners:`.

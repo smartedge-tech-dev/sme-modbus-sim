@@ -187,6 +187,11 @@ table.traffic { width: 100%; border-collapse: collapse; font-family: var(--mono)
 
 /* fault injection (design 5.4) */
 .traffic tr.fault td.sum { font-weight: 600; }
+.traffic .hits { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; font-weight: 400; }
+.traffic .hit { padding: 0 5px; border-radius: 3px; font-size: 11px; white-space: nowrap; border: 1px solid var(--line, #8884);
+  background: color-mix(in srgb, var(--accent, #3b82f6) 10%, transparent); }
+.traffic .hit.partial { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 15%, transparent); }
+.traffic .hit.none, .traffic .hit.more { opacity: .7; background: transparent; }
 .traffic tr.fault td:first-child { box-shadow: inset 2px 0 0 var(--warn); }
 .ftform { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 6px 18px; font-size: 12px;
   border-bottom: 1px solid var(--line, rgba(127,127,127,.25)); }

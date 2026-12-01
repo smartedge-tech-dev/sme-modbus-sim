@@ -42,6 +42,7 @@ from .faults import FaultManager
 from .protocol import datatypes as dtypes
 from .protocol.constants import ExceptionCode
 from .protocol.errors import ModbusError
+from .protocol.pdu import RequestRange, parse_request, response_values
 from .protocol.serial_server import ModbusSerialServer
 from .protocol.server import ModbusTcpServer, ModbusUdpServer, TraceEvent
 from .protocol.store import UnitStore
@@ -51,6 +52,10 @@ from .templates import expand_device
 
 
 TRACE_SIZE = 2000
+TRACE_HITS_MAX = 32  # decoded points kept per trace event (the rest is counted in "hits_more")
+TRACE_PUSH_MAX = 100  # trace events per WebSocket push; older pending ones are counted in "dropped"
+TRACE_PUSH_INTERVAL = 1.0  # seconds between trace pushes
+MBAP_LISTENER_TYPES = ("tcp", "tls", "udp")
 EVENT_SIZE = 200
 QUEUE_SIZE = 1000
 STATS_INTERVAL = 2.0  # seconds
@@ -241,6 +246,34 @@ class PointRuntime:
                 "labels": c.labels, "behavior": self.behavior_type, **self.status()}
 
 
+def _trace_hit(dev: "DeviceRuntime", p: PointRuntime, rng: RequestRange,
+               values: Optional[List[int]]) -> Dict[str, Any]:
+    """One decoded point of a trace event; a partially covered point is never decoded into a value."""
+    end = rng.address + rng.count
+    lo, hi = max(p.address, rng.address), min(p.address + p.n, end)
+    full = p.address >= rng.address and p.address + p.n <= end
+    h: Dict[str, Any] = {"point": p.name, "device": dev.name, "table": p.table, "address": p.address,
+                         "registers": p.n, "coverage": "full" if full else "partial"}
+    if p.datatype == "bit":
+        h["bit"] = p.cfg.bit
+    if p.cfg.units:
+        h["units"] = p.cfg.units
+    if not full:
+        h["first_word_index"] = lo - p.address
+    if values is not None:
+        words = values[lo - rng.address: hi - rng.address]
+        h["words"] = words
+        if full:
+            v = p.from_words(words)
+            if isinstance(v, float) and not math.isfinite(v):
+                v = None
+            h["value"] = v
+            label = (p.cfg.labels or {}).get(v) if isinstance(v, int) and not isinstance(v, bool) else None
+            if label is not None:
+                h["label"] = label
+    return h
+
+
 DEFAULT_VENDOR_NAME = "SmartEdge"
 DEFAULT_PRODUCT_CODE = "SME-MODBUS-SIM"
 _IDENT_OBJECTS = ("vendor_name", "product_code", "revision", "vendor_url", "product_name", "model_name",
@@ -386,6 +419,9 @@ class Engine(BaseEngine):
         self.sim_epoch = time.time()
         self.trace_buf: Deque[Dict[str, Any]] = deque(maxlen=TRACE_SIZE)
         self._trace_pending: List[Dict[str, Any]] = []
+        self._trace_dropped = 0
+        self._trace_last_push = 0.0
+        self._trace_flush_scheduled = False
         self.stats: Dict[str, ListenerStats] = {}
         self.servers: Dict[str, Any] = {}
         self.devices: Dict[str, DeviceRuntime] = {}
@@ -513,17 +549,74 @@ class Engine(BaseEngine):
 
     # ---------------------------------------------------------------- trace
     def _on_trace(self, ev: TraceEvent) -> None:
+        req, resp = ev.request_pdu, ev.response_pdu
+        ev.request_pdu = ev.response_pdu = None
         d = asdict(ev)
+        del d["request_pdu"], d["response_pdu"]
+        try:
+            d.update(self._decode_trace(ev, req, resp))
+        except Exception:  # noqa: BLE001 - decoding must never affect request handling or the trace itself
+            d["hits"] = None
         self.trace_buf.append(d)
         self._trace_pending.append(d)
+        if len(self._trace_pending) > TRACE_PUSH_MAX:
+            excess = len(self._trace_pending) - TRACE_PUSH_MAX
+            del self._trace_pending[:excess]
+            self._trace_dropped += excess
         self.stats.setdefault(ev.listener_id, ListenerStats()).add(ev)
         self.wake()
 
+    def _trace_device(self, listener_id: str, unit_id: Optional[int]) -> Optional[DeviceRuntime]:
+        """The device that served ``unit_id`` on ``listener_id``, following the listener's routing rules."""
+        lc = next((l for l in self.config.listeners if l.id == listener_id), None)
+        if lc is None or unit_id is None:
+            return None
+        if lc.unit_id_mode == "any":
+            target = lc.default_unit
+        elif lc.type in MBAP_LISTENER_TYPES and unit_id in (0, 255) and lc.default_unit is not None:
+            target = lc.default_unit
+        elif unit_id == 0:
+            return None  # serial / RTU broadcast: every device on the line, not decoded
+        else:
+            target = unit_id
+        return next((d for d in self.devices.values()
+                     if d.cfg.unit_id == target and listener_id in d.listeners), None)
+
+    def _decode_trace(self, ev: TraceEvent, req: Optional[bytes], resp: Optional[bytes]) -> Dict[str, Any]:
+        """``hits``: the points a data-access request touched, decoded at event time.
+
+        rx: the write range with the written values (a read request only lists the points); tx: the read range
+        with the values of the response. ``hits`` is None when the event cannot be decoded (no data range,
+        exception response, unknown unit), ``[]`` when the range holds no point."""
+        if ev.table is None or ev.error or req is None:
+            return {"hits": None}
+        read, write = parse_request(req)
+        if ev.direction == "rx":
+            rng = write or read
+            values = write.values if write is not None else None
+        else:
+            if read is None or ev.exception_code is not None:
+                return {"hits": None}
+            rng, values = read, response_values(read, resp)
+        if rng is None:
+            return {"hits": None}
+        dev = self._trace_device(ev.listener_id, ev.unit_id)
+        if dev is None:
+            return {"hits": None}
+        pts = sorted(dev.overlapping(rng.table, rng.address, rng.address + rng.count),
+                     key=lambda p: (p.address, p.cfg.bit or 0))
+        out: Dict[str, Any] = {"hits": [_trace_hit(dev, p, rng, values) for p in pts[:TRACE_HITS_MAX]]}
+        if len(pts) > TRACE_HITS_MAX:
+            out["hits_more"] = len(pts) - TRACE_HITS_MAX
+        return out
+
     def trace(self, limit: int = 200, unit: Optional[int] = None, fc: Optional[int] = None,
-              listener: Optional[str] = None) -> List[Dict[str, Any]]:
+              listener: Optional[str] = None, point: Optional[str] = None) -> List[Dict[str, Any]]:
+        needle = point.lower() if point else None
         out = [e for e in self.trace_buf
                if (unit is None or e["unit_id"] == unit) and (fc is None or e["function_code"] == fc)
-               and (listener is None or e["listener_id"] == listener)]
+               and (listener is None or e["listener_id"] == listener)
+               and (needle is None or any(needle in h["point"].lower() for h in e.get("hits") or ()))]
         return out[-max(0, limit):] if limit else []
 
     def stats_snapshot(self) -> Dict[str, Any]:
@@ -635,8 +728,24 @@ class Engine(BaseEngine):
             self.publish({"type": "values", "t": now, "sim_time": self.sim_time, "sim_hour": self.sim_hour,
                           "changes": changes})
         if self._trace_pending:
-            events, self._trace_pending = self._trace_pending, []
-            self.publish({"type": "trace", "events": events})
+            wait = self._trace_last_push + TRACE_PUSH_INTERVAL - time.monotonic()
+            if wait <= 0:
+                events, self._trace_pending = self._trace_pending, []
+                msg: Dict[str, Any] = {"type": "trace", "events": events}
+                if self._trace_dropped:
+                    msg["dropped"], self._trace_dropped = self._trace_dropped, 0
+                self._trace_last_push = time.monotonic()
+                self.publish(msg)
+            elif not self._trace_flush_scheduled:
+                try:
+                    asyncio.get_running_loop().call_later(wait, self._trace_flush)
+                    self._trace_flush_scheduled = True
+                except RuntimeError:  # no running loop (synchronous use): the next tick pushes
+                    pass
+
+    def _trace_flush(self) -> None:
+        self._trace_flush_scheduled = False
+        self.wake()
 
     def _on_tick(self) -> None:
         self._scan_changes()

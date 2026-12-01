@@ -81,8 +81,8 @@ def modbus_router(engine: Engine) -> APIRouter:
 
     @r.get("/api/trace")
     async def trace(limit: int = 200, unit: Optional[int] = None, fc: Optional[int] = None,
-                    listener: Optional[str] = None):
-        return engine.trace(min(max(limit, 0), 2000), unit, fc, listener)
+                    listener: Optional[str] = None, point: Optional[str] = None):
+        return engine.trace(min(max(limit, 0), 2000), unit, fc, listener, point)
 
     @r.get("/api/stats")
     async def stats():
