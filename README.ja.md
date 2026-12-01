@@ -33,7 +33,7 @@ SME ModbusSim は無料の MIT ライセンスで、[smart-edge（智届科技�
 - **テンプレート** — 蓄電池 PCS、BMS、電力量計、センサー、SunSpec PV インバーター / 電力量計 / DER / 蓄電池、ユーザーローカルテンプレート、「デバイスをテンプレートとして保存」。
 - **障害注入** — 遅延、無応答、例外、CRC 不正、切断などを UI・REST・プリセットから（[障害注入](https://smartedge-tech-dev.github.io/sme-modbus-sim/ja/faults/)）。
 - **実機のスキャンと記録** — 読み取り専用スキャンでデータ型を推定してテンプレート化、記録でリプレイ用 CSV を作成（[スキャン](https://smartedge-tech-dev.github.io/sme-modbus-sim/ja/quick-start/)）。
-- **ライブ Web UI** — WebSocket によるライブ値、書き込み、トレンド、通信ログ、統計。デバイスは UI・YAML・[Excel](https://smartedge-tech-dev.github.io/sme-modbus-sim/ja/excel/) で編集。英語・日本語・簡体字中国語。
+- **ライブ Web UI** — WebSocket によるライブ値、書き込み、トレンド、通信ログ、統計。デバイスは UI・YAML・[Excel](https://smartedge-tech-dev.github.io/sme-modbus-sim/ja/excel/) で編集。REST / WebSocket [API](https://smartedge-tech-dev.github.io/sme-modbus-sim/ja/http-api/)。英語・日本語・簡体字中国語。
 - **どこでも動作** — Windows exe、マルチアーキテクチャ Docker（amd64 / arm64 / arm/v7）とオフラインアーカイブ、`pip install`。
 
 > SunSpec Alliance とは提携・推奨・認証の関係にありません。`sunspec_pv_inverter`（モデル 1, 103, 120-123, 160）、`sunspec_meter`（モデル 1, 203）、`sunspec_der`（モデル 1, 701-705）、`sunspec_battery`（モデル 1, 802, 803）テンプレートは、公開されている SunSpec モデル定義（Apache-2.0）から生成した、SunSpec Modbus モデルを実装するものです。特定メーカーのレジスタマップは内蔵していません。お手元のマップは Excel またはユーザーローカルテンプレートで非公開のまま取り込めます。
@@ -58,7 +58,7 @@ SME ModbusSim は無料の MIT ライセンスで、[smart-edge（智届科技�
 
 ### Windows exe
 
-[Releases](https://github.com/smartedge-tech-dev/sme-modbus-sim/releases/latest) から `sme-modbus-sim-<version>-windows.exe`
+[Releases](https://github.com/smartedge-tech-dev/sme-modbus-sim/releases/latest) から `sme-modbus-sim-v<version>-windows.exe`
 をダウンロードして実行します。ブラウザで http://127.0.0.1:8081/ が開きます。
 `-c` を付けずに起動すると `%USERPROFILE%\.sme-modbus-sim\config.yaml` を使います（初回起動時に同梱のデモ構成から
 作成）。**ファイル > 保存** した変更は再起動後も残ります。

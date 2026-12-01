@@ -9,7 +9,7 @@
 | `sine` | `min`, `max`, `period`, `phase`, `noise` | min〜max の正弦波 |
 | `random` | `min`, `max` | 一様乱数 |
 | `random_walk` | `min`, `max`, `step` | 範囲を制限したランダムウォーク |
-| `expr` | `expr` | 同じデバイスの他のポイントを使う式（例: `temperature > 26`） |
+| `expr` | `expr` | 同じデバイスのポイント、`pv(device, point)` による他デバイスのポイント、`t`・`dt`・`hour` を使う式（例: `temperature > 26`） |
 | `follow` | `target` (point name or expression), `tau`, `noise` | 他のポイントへの一次遅れ追従 |
 | `ramp` | `target`, `rate` (number or expression) | 他のポイントへの変化率制限付き追従（単位/秒） |
 | `counter` | `rate`（数値または式、毎秒） | レートを積算します（例: 電力から電力量）。整数型は上限で巻き戻ります |
@@ -89,7 +89,7 @@ SunSpec Alliance とは提携・推奨・認証の関係にありません。
 - 未実装値（int16 / sunssf `0x8000`、uint16 `0xFFFF`、int32 `0x80000000`、uint32 `0xFFFFFFFF`、float32 NaN）は
   UI・API で `null`（ポイント項目 `nullable: true`）。値のない任意ポイントは未実装扱い。積算値は null になりません。
 - インバータ：`m103_W` は日射カーブに追従し、`m123_WMaxLim_Ena = 1` のとき `m123_WMaxLimPct` で制限、
-  `m123_Conn = 0` で 0。`m103_WH` は積算。メータ：`m203_W` = 負荷プロファイル − `pv_device` の `m103_W`
+  `m123_Conn = 0` で 0。`m103_WH` は積算、`m103_St` = OFF / SLEEPING / MPPT。メータ：`m203_W` = 負荷プロファイル − `pv_device` の `m103_W`
   （正 = 買電）、`m203_TotWhImp` / `m203_TotWhExp` は積算。
 - DER（`sunspec_der`）：`m701_W` は日射カーブ、または `m704_WSetEna = 1` のとき `m704_WSet`（W）／
   `m704_WSetPct`（`m702_WMax` の %）へランプ追従（負 = 吸収、下限 `-m702_WChaRteMax`）。`m704_WMaxLimPctEna = 1`

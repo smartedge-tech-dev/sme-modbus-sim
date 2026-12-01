@@ -5,7 +5,7 @@
 ![设备列表、寄存器实时值、SOC 趋势与 Modbus 通信日志](../assets/screenshots/zh/overview.png)
 
 从 [Releases](https://github.com/smartedge-tech-dev/sme-modbus-sim/releases/latest) 下载
-`sme-modbus-sim-<version>-windows.exe` 并运行，浏览器会打开 <http://127.0.0.1:8081/>。
+`sme-modbus-sim-v<version>-windows.exe` 并运行，浏览器会打开 <http://127.0.0.1:8081/>。
 不带 `-c` 启动时，exe 使用 `%USERPROFILE%\.sme-modbus-sim\config.yaml`（首次运行时由内置演示配置复制生成），
 因此用 **文件 > 保存** 保存的修改在重启后仍然保留。
 

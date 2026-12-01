@@ -37,7 +37,7 @@ devices:
 | `host`, `port` | `tcp` / `rtu_over_tcp`: bind address and TCP port (default 5020; ports below 1024 need privileges). `udp`: bind address and UDP port (1-65535, default 5020). `tls`: bind address and TCP port (default 8020; the registered port is 802). `rtu` / `ascii`: `port` is the serial device (`COM5`, `/dev/ttyUSB0`) or a pyserial URL (`socket://host:port`, `rfc2217://...`), or `pty` (see below); `host` is ignored |
 | `unit_id_mode` | `strict`: only configured unit IDs answer. `any`: every unit ID is routed to `default_unit` |
 | `unknown_unit` | In `strict` mode: `ignore` (no response, like a real bus) or `exception` (gateway exception) |
-| `default_unit` | Unit ID used by `any` mode and for TCP / UDP unit IDs 0 / 255 |
+| `default_unit` | Unit ID used by `any` mode and for TCP / UDP / TLS unit IDs 0 / 255 |
 | `baudrate`, `bytesize`, `parity`, `stopbits` | `rtu` / `ascii` only. Defaults 19200 (spec default), 8 (`ascii`: 7), `E`, 1. `rtu` needs 8 data bits; `ascii` accepts 7 or 8. `parity`: `E` / `O` / `N`; with `N` the default is 2 stop bits (Serial Line V1.02). `N` + `stopbits: 1` is accepted as a common but non-conforming setting |
 | `strict_timing` | `rtu` only (default `false`). `true`: a gap longer than t1.5 inside a frame drops it and exactly t3.5 ends a frame. `false`: no t1.5 check and frames end after max(t3.5, 20 ms) of silence, because USB-serial adapters deliver bytes in bursts |
 | `char_timeout` | `ascii` only (default 1 s). An unfinished frame is dropped when no character arrives for this long |
@@ -85,7 +85,7 @@ listeners:
 | `crl` | Optional CRL (PEM); it checks the leaf client certificate. Needs `ca` |
 | `roles` | Map role -> `all`, `read` or a list of function codes (1-127). Needs `ca` |
 
-- TLS 1.2 is the minimum, TLS 1.3 is allowed. TLS 1.2 cipher suites are limited to ECDHE with AES-GCM or ChaCha20 (this includes the mandatory `TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256`); no compression. The client host name is not checked (the specification defines no check).
+- TLS 1.2 is the minimum, TLS 1.3 is allowed. TLS 1.2 cipher suites are limited to ECDHE with AES-GCM or ChaCha20 (this includes the mandatory `TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256`); no compression. Host names are not checked (the specification defines no check): the listener does not match the client certificate against the peer, and the scan / record client does not match the server certificate against the host it connects to.
 - **Role.** The role is read from the client certificate extension with OID `1.3.6.1.4.1.50316.802.1` (a UTF8String). The extension must be non-critical: OpenSSL rejects a certificate with an unknown critical extension, so the handshake fails (`CERTIFICATE_VERIFY_FAILED`).
 - **Authorization.** Without `roles` there is no authorization. With `roles`, a listed role gets its rights; an unlisted role, or a certificate without a role, may only read (FC 01, 02, 03, 04 and 2B/0E). A refused request is answered with exception 01 (Illegal Function, spec R-31) and traced as an rx event with the error `not authorized (role 'x')` or `not authorized (no role)`; the connection stays open. Authorization works by function code only (the specification's inputs are role and function code), not by address range, and it is checked before fault injection.
 - A failed handshake is traced as the rx event "TLS handshake failed" with the reason, and the connection is closed. Faults apply as on `tcp`.
@@ -210,11 +210,13 @@ Where the specifications are silent or disagree, ModbusSim does this:
 | `name`, `description`, `units` | Identification |
 | `table` | `coil`, `discrete`, `input` or `holding` |
 | `address` | 0-based protocol address; omitted addresses are allocated automatically |
-| `datatype` | `bool`, `bit`, `uint16`, `int16`, `uint32`, `int32`, `float32`, `uint64`, `int64`, `float64`, `string`, `enum` |
+| `datatype` | `bool`, `bit`, `uint16`, `int16`, `uint32`, `int32`, `float32`, `uint64`, `int64`, `float64`, `string`, `enum`, `sunspec_sf` (SunSpec scale factor, int16) |
 | `count` | Registers of a `string` (two characters each) |
 | `bit` | Bit number 0-15 for `datatype: bit` (one bit of a holding / input register) |
 | `byte_order`, `word_order` | Override the device defaults |
 | `scale`, `offset` | Register value = (engineering value - offset) / scale |
+| `scale_ref` | Name of a `sunspec_sf` point; engineering value = raw x 10^sf ([SunSpec](behaviors-templates.md#sunspec-templates)) |
+| `nullable` | `true`: the type's "not implemented" value (e.g. 0x8000 for int16, NaN for float32) is shown as `null` |
 | `access` | `r` or `rw`; writes to `r` points return exception 02 |
 | `value` | Initial value |
 | `min`, `max` | Clamp the value |
@@ -241,7 +243,7 @@ expressions only, so an EMS can close the loop against it:
 | Device (unit) | Point | Behavior |
 |---|---|---|
 | PV-1 (1, `custom`) | `p_ac` | `40 * max(0, sin(pi * (hour - 6) / 12)) * cloud_factor` (daylight 06:00-18:00; `cloud_factor` is a random walk 0.7-1.0) |
-| Load-1 (2, `custom`) | `active_power` | `20 + 15 * exp(-((hour - 8) ** 2) / 4) + 25 * exp(-((hour - 19) ** 2) / 6) + noise(0.5)` |
+| Load-1 (2, `custom`) | `active_power` | `max(0, 20 + 15 * exp(-((hour - 8) ** 2) / 4) + 25 * exp(-((hour - 19) ** 2) / 6) + noise(0.5))` |
 | PCS-1 (3, `battery_pcs`) | `p_actual` | Ramps to `p_setpoint` at 10 kW/s while `run_command` is on (blocked at the BMS SOC limits) |
 | BMS-1 (4, `bms`) | `soc` | Counter with rate `-p_actual / capacity_kwh * 100 / 3600` (% per second), clamped 0-100 |
 | Meter-1 (5, `power_meter`) | `active_power` | `pv('Load-1', 'active_power') - pv('PV-1', 'p_ac') - pv('PCS-1', 'p_actual')` |

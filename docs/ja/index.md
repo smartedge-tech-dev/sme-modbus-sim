@@ -12,22 +12,23 @@ pymodbus など）が読み書きする様子を、値の変化とともにブ�
 
 ![レジスタのライブ値、トレンド、Modbus 通信ログ](../assets/screenshots/ja/live.gif)
 
-- **1 つのポートで複数デバイス。** 1 つのリスナーが複数のユニット ID を受け持ち、1 台のデバイスを複数のリスナーに
-  接続することもできます。Modbus TCP、Modbus UDP、Modbus/TCP Security（TLS）、Modbus RTU over TCP、シリアル RTU、シリアル ASCII を同時に利用できます。
-- **独自のプロトコルコア。** ファンクションコード 01 / 02 / 03 / 04 / 05 / 06 / 0F / 10 / 16 / 17 / 2B-0E（16 進）に対応し、
-  標準の例外レスポンスを返します。シリアルリスナーは診断ファンクションコード 07 / 08 / 0B / 0C / 11 にも応答します。
-- **豊富なデータ型。** バイトオーダー、ワードオーダー、スケール、オフセットを指定できます。
-- **リアルな挙動。** 正弦波、ランダムウォーク、式、ランプ / 追従、カウンター、パルス、CSV リプレイ。
-  蓄電池 PCS、BMS、電力量計、環境センサーの汎用テンプレートを備えます。
-- **ライブ UI**（英語・日本語・簡体字中国語）と REST / WebSocket API。
-
 SME ModbusSim は無料の MIT ライセンスで、[smart-edge（智届科技）](https://smartedge-tech.com) が開発しています。
 カスタム開発も承ります。[商用サポート・カスタム開発](commercial-support.md) をご覧ください。
 
-あわせて、[障害注入](faults.md)、[Excel ポイント一覧](excel.md)、ユーザーローカルテンプレートと SunSpec PV インバーター /
-電力量計 / DER / 蓄電池テンプレート（[テンプレート](behaviors-templates.md)）、UI の[デバイス管理](device-management.md)、実機の読み取り専用スキャン / 記録（[クイックスタート](quick-start.md)）を備えます。
-SunSpec Alliance とは提携・推奨・認証の関係にありません。SunSpec テンプレートは公開されている SunSpec モデル定義
-（Apache-2.0）から生成しています。
+## 主な機能
+
+- **6 種類のトランスポート** — Modbus TCP、Modbus UDP、Modbus/TCP Security（TLS、クライアント証明書とロール）、RTU over TCP、シリアル RTU、シリアル ASCII を同時に利用可能（[リスナー](configuration.md#listeners)）。
+- **1 ポートで複数デバイス** — 1 つのリスナーが複数のユニット ID を受け持ち、1 台のデバイスを複数のリスナーに接続可能。
+- **独自のプロトコルコア** — ファンクションコード 01〜06、0F、10、16、17、2B/0E と標準の例外レスポンス、シリアル診断 07 / 08 / 0B / 0C / 11。
+- **豊富なデータ型** — `bool` / `bit`、16 / 32 / 64 ビット整数、`float32` / `float64`、`string`、`enum`、バイト / ワードオーダー、スケール、オフセット（[ポイント](configuration.md#points)）。
+- **リアルな挙動** — PCS は出力指令値へランプ追従、BMS は SOC を積算、電力量計はサイトの収支を表示。正弦波、ランダムウォーク、式、カウンター、パルス、CSV リプレイ（[挙動](behaviors-templates.md)）。
+- **テンプレート** — 蓄電池 PCS、BMS、電力量計、センサー、SunSpec PV インバーター / 電力量計 / DER / 蓄電池、ユーザーローカルテンプレート、「デバイスをテンプレートとして保存」。
+- **障害注入** — 遅延、無応答、例外、CRC 不正、切断などを UI・REST・プリセットから（[障害注入](faults.md)）。
+- **実機のスキャンと記録** — 読み取り専用スキャンでデータ型を推定してテンプレート化、記録でリプレイ用 CSV を作成（[スキャン](quick-start.md)）。
+- **ライブ Web UI** — WebSocket によるライブ値、書き込み、トレンド、通信ログ、統計。デバイスは UI・YAML・[Excel](excel.md) で編集。REST / WebSocket [API](http-api.md)。英語・日本語・簡体字中国語。
+- **どこでも動作** — Windows exe、マルチアーキテクチャ Docker（amd64 / arm64 / arm/v7）とオフラインアーカイブ、`pip install`。
+
+> SunSpec Alliance とは提携・推奨・認証の関係にありません。`sunspec_pv_inverter`（モデル 1, 103, 120-123, 160）、`sunspec_meter`（モデル 1, 203）、`sunspec_der`（モデル 1, 701-705）、`sunspec_battery`（モデル 1, 802, 803）テンプレートは、公開されている SunSpec モデル定義（Apache-2.0）から生成した、SunSpec Modbus モデルを実装するものです。特定メーカーのレジスタマップは内蔵していません。お手元のマップは Excel またはユーザーローカルテンプレートで非公開のまま取り込めます。
 
 ## 主な用途
 

@@ -5,7 +5,7 @@
 ![デバイス一覧、レジスタのライブ値、SOC トレンド、Modbus 通信ログ](../assets/screenshots/ja/overview.png)
 
 [Releases](https://github.com/smartedge-tech-dev/sme-modbus-sim/releases/latest) から
-`sme-modbus-sim-<version>-windows.exe` をダウンロードして実行します。ブラウザで <http://127.0.0.1:8081/> が開きます。
+`sme-modbus-sim-v<version>-windows.exe` をダウンロードして実行します。ブラウザで <http://127.0.0.1:8081/> が開きます。
 `-c` を付けずに起動すると `%USERPROFILE%\.sme-modbus-sim\config.yaml` を使います（初回起動時に同梱のデモ構成から
 作成）。**ファイル > 保存** した変更は再起動後も残ります。
 

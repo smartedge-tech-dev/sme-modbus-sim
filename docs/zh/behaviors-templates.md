@@ -9,7 +9,7 @@
 | `sine` | `min`, `max`, `period`, `phase`, `noise` | min 到 max 之间的正弦波 |
 | `random` | `min`, `max` | 均匀随机噪声 |
 | `random_walk` | `min`, `max`, `step` | 有界随机游走 |
-| `expr` | `expr` | 引用同一设备其他点的表达式，例如 `temperature > 26` |
+| `expr` | `expr` | 引用同一设备的点、通过 `pv(device, point)` 引用其他设备的点，以及 `t`、`dt`、`hour` 的表达式，例如 `temperature > 26` |
 | `follow` | `target` (point name or expression), `tau`, `noise` | 对另一个点的一阶滞后跟随 |
 | `ramp` | `target`, `rate` (number or expression) | 对另一个点的限速跟随（单位/秒） |
 | `counter` | `rate`（数值或表达式，每秒） | 对速率积分（例如由功率得到电量）；整型到上限后回绕 |
@@ -81,7 +81,7 @@ points:                    # 与设备的 points: 相同的 schema
 - 未实现值（int16 / sunssf `0x8000`、uint16 `0xFFFF`、int32 `0x80000000`、uint32 `0xFFFFFFFF`、float32 NaN）
   在 UI 与 API 中显示为 `null`（点字段 `nullable: true`）。无值的可选点视为未实现；累计量不会为 null。
 - 逆变器：`m103_W` 随日照曲线变化，`m123_WMaxLim_Ena = 1` 时受 `m123_WMaxLimPct` 限制，`m123_Conn = 0` 时为 0；
-  `m103_WH` 累计。电表：`m203_W` = 负荷曲线 − `pv_device` 的 `m103_W`（> 0 买电），`m203_TotWhImp` / `m203_TotWhExp` 累计。
+  `m103_WH` 累计；`m103_St` = OFF / SLEEPING / MPPT。电表：`m203_W` = 负荷曲线 − `pv_device` 的 `m103_W`（> 0 买电），`m203_TotWhImp` / `m203_TotWhExp` 累计。
 - DER（`sunspec_der`）：`m701_W` 按日照曲线，或在 `m704_WSetEna = 1` 时按 `m704_WSet`（W）/ `m704_WSetPct`
   （`m702_WMax` 的 %）斜坡跟随（负值 = 吸收，下限 `-m702_WChaRteMax`）；`m704_WMaxLimPctEna = 1` 时受
   `m704_WMaxLimPct` 限制；上升速率受 `m704_WRmp`（每秒 `m702_WMax` 的 %）限制；`m703_ES = 0` 时为 0。

@@ -12,21 +12,23 @@ Modbus master (your EMS, a gateway, modpoll, pymodbus…) reads and writes them.
 
 ![Live register values, trend and Modbus traffic](../assets/screenshots/en/live.gif)
 
-- **Many devices, one port.** One listener serves many unit IDs; a device can be attached to several listeners.
-  Modbus TCP, Modbus UDP, Modbus/TCP Security (TLS), Modbus RTU over TCP, serial RTU and serial ASCII are supported side by side.
-- **Own protocol core.** Function codes 01, 02, 03, 04, 05, 06, 0F, 10, 16, 17 and 2B/0E (hex) with standard exception responses; serial listeners also answer the diagnostic function codes 07, 08, 0B, 0C and 11.
-- **All the data types**, with byte order, word order, scale and offset.
-- **Realistic behavior.** Sine, random walk, expressions, ramp / follow, counters, pulses and CSV replay;
-  generic templates for battery PCS, BMS, power meter and environment sensor.
-- **Live UI** in English, Japanese and Simplified Chinese, plus a REST / WebSocket API.
-
 SME ModbusSim is free and MIT-licensed, developed by [smart-edge (智届科技)](https://smartedge-tech.com) —
 custom development is available, see [Commercial support & custom development](commercial-support.md).
 
-Also included: [fault injection](faults.md), [Excel point lists](excel.md), user-local templates and SunSpec PV inverter /
-meter / DER / battery templates ([templates](behaviors-templates.md)), and [device management](device-management.md) in the UI, and read-only scan / record of real devices ([quick start](quick-start.md)).
-Not affiliated with, endorsed by, or certified by SunSpec Alliance; the SunSpec templates are generated from the public
-SunSpec model definitions (Apache-2.0).
+## Features
+
+- **Six transports** — Modbus TCP, Modbus UDP, Modbus/TCP Security (TLS with client certificates and roles), RTU over TCP, serial RTU and serial ASCII, side by side ([listeners](configuration.md#listeners)).
+- **Many devices, one port** — one listener serves many unit IDs, and one device can sit on several listeners.
+- **Own protocol core** — function codes 01–06, 0F, 10, 16, 17 and 2B/0E with standard exceptions, plus serial diagnostics 07 / 08 / 0B / 0C / 11.
+- **All the data types** — `bool` / `bit`, 16 / 32 / 64-bit integers, `float32` / `float64`, `string`, `enum`, with byte / word order, scale and offset ([points](configuration.md#points)).
+- **Realistic behavior** — the PCS ramps to its set point, the BMS integrates SOC, the meter balances the site; sine, random walk, expressions, counters, pulses, CSV replay ([behaviors](behaviors-templates.md)).
+- **Templates** — battery PCS, BMS, meter and sensor, SunSpec PV inverter / meter / DER / battery, your own user-local templates and "save device as template".
+- **Fault injection** — delays, no response, exceptions, bad CRC, disconnects and more, from the UI, REST or presets ([faults](faults.md)).
+- **Scan & record real devices** — a read-only scan guesses datatypes and saves a template; record polls a device into a replay CSV ([scan](quick-start.md#scan-and-record-a-real-device)).
+- **Live web UI** — live values over WebSocket, writes, trends, traffic log and statistics; edit devices in the UI, YAML or [Excel](excel.md); REST / WebSocket [API](http-api.md); English / Japanese / Simplified Chinese.
+- **Runs anywhere** — Windows exe, multi-arch Docker (amd64 / arm64 / arm/v7) with offline archives, or `pip install`.
+
+> Not affiliated with, endorsed by, or certified by SunSpec Alliance. The `sunspec_pv_inverter` (models 1, 103, 120-123, 160) and `sunspec_meter` (models 1, 203), `sunspec_der` (models 1, 701-705) and `sunspec_battery` (models 1, 802, 803) templates are generated from the public SunSpec model definitions (Apache-2.0) and implement SunSpec Modbus models. No vendor register maps are built in; import your own privately via Excel or user-local templates.
 
 ## Typical uses
 

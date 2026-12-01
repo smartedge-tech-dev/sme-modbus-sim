@@ -4,7 +4,7 @@
 
 ![Devices, live register values, SOC trend and Modbus traffic](../assets/screenshots/en/overview.png)
 
-Download `sme-modbus-sim-<version>-windows.exe` from the
+Download `sme-modbus-sim-v<version>-windows.exe` from the
 [Releases](https://github.com/smartedge-tech-dev/sme-modbus-sim/releases/latest) page and run it. The browser opens
 the UI at <http://127.0.0.1:8081/>.
 Without `-c` the exe uses `%USERPROFILE%\.sme-modbus-sim\config.yaml`, created from the bundled demo site on the
