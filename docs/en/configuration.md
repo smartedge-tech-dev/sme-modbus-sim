@@ -156,7 +156,7 @@ listeners:
 - The device under test may close and reopen the port at any time.
 - Limits: a pty carries no RTS / CTS / DTR, ignores the baud rate and parity, and does not pace bytes, so t1.5 / t3.5 cannot be tested; keep `strict_timing: false`.
 - The device under test must open the pty as 8N1: on Linux (tested on the WSL2 5.15 kernel), setting even/odd parity or 7 data bits on a pty fails with `EINVAL`. The bytes are the same either way, so an ASCII or 8E1 master still works once its serial settings are 8N1.
-- Not available on Windows: configuration validation fails and suggests a signed virtual serial port driver, a pair of USB-RS485 adapters, or `rtu_over_tcp`.
+- Not available on Windows: configuration validation fails and suggests a virtual COM port pair (for example SerialLoom), a pair of USB-RS485 adapters, or `rtu_over_tcp`; see [Serial testing on Windows](windows-serial.md).
 
 ### Function codes
 
