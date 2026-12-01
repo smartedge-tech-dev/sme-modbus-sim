@@ -1,0 +1,50 @@
+# SME ModbusSim starter configuration (preset: minimal).
+#
+# Check it:  sme-modbus-sim validate sme-modbus-sim.yaml
+# Start it:  sme-modbus-sim -c sme-modbus-sim.yaml        (web UI: http://127.0.0.1:8081/)
+# Then poll: modpoll -m tcp -p 5020 -a 2 -0 -r 0 -c 3 -t 4 127.0.0.1   (Custom-1 holding 0..2)
+#
+# Notes:
+# - Addresses are 0-based protocol addresses (modpoll needs -0, or add 1 to every address).
+# - Quote label strings such as "ON" / "OFF" / "yes": YAML 1.1 reads them as booleans.
+# - --host / --http-port on the command line are for the web UI only; the Modbus ports are set below.
+# - List the built-in device templates with: sme-modbus-sim templates
+
+simulation:
+  tick_seconds: 1        # behaviors are evaluated once per tick
+  running: true          # false = start paused (resume in the web UI)
+
+listeners:
+  # One Modbus TCP server. Other types: udp, tls, rtu_over_tcp (RTU frames over TCP, for serial
+  # gateways), rtu / ascii (serial line, see: sme-modbus-sim init --preset serial).
+  - id: tcp1             # referenced by devices[].listeners
+    type: tcp
+    host: 0.0.0.0        # 0.0.0.0 = all interfaces; 127.0.0.1 = this computer only
+    port: 5020           # 502 is the standard port but needs admin / root rights on most systems
+    unit_id_mode: strict # strict: answer only configured unit ids; any: every unit id reaches default_unit
+    unknown_unit: ignore # ignore (no answer, like a gateway timeout) or exception (code 0x0B)
+
+devices:
+  # A device from a built-in template: points, addresses and behaviors come from the template.
+  - name: Meter-1
+    description: Grid connection point meter
+    unit_id: 1           # Modbus unit id (slave address) 1..247, unique per listener
+    template: power_meter
+    params: {voltage_v: 230, base_load_kw: 30}
+    # listeners: [tcp1]  # omitted = reachable on every listener
+
+  # A hand-written device: each point names its table, 0-based address and data type.
+  - name: Custom-1
+    description: Hand-written example device
+    unit_id: 2
+    points:
+      - {name: setpoint, table: holding, address: 0, datatype: int16, value: 100}
+      - {name: counter, table: input, address: 0, datatype: uint32, value: 0,
+         behavior: {type: expr, expr: "counter + 1"}}
+      - name: mode
+        table: holding
+        address: 2
+        datatype: enum
+        labels: {0: "OFF", 1: "ON", 2: "AUTO"}   # quoted, see the note at the top
+        value: 0
+      - {name: running, table: coil, address: 0, value: false}

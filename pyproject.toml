@@ -49,5 +49,5 @@ packages = ["sme_modbus_sim", "sme_modbus_sim.protocol", "sme_modbus_sim.configs
 package-dir = { "sme_modbus_sim.configs" = "configs" }
 
 [tool.setuptools.package-data]
-sme_modbus_sim = ["static/**/*", "data/sunspec/*"]
+sme_modbus_sim = ["static/**/*", "data/sunspec/*", "init_templates/*.yaml"]
 "sme_modbus_sim.configs" = ["*.yaml"]

@@ -3,6 +3,7 @@
   sme-modbus-sim [run] [-c CONFIG] [--host 127.0.0.1] [--http-port 8081] [--no-browser]
   sme-modbus-sim validate [-c] CONFIG     (exit 0 = valid, 2 = config error)
   sme-modbus-sim templates [--templates-dir DIR]
+  sme-modbus-sim init [PATH] [--preset minimal|serial|demo] [--force]   (commented starter config)
   sme-modbus-sim scan   (--host H [--port 502] [--transport tcp|rtu_over_tcp|udp|tls] | --serial COM5 [--baudrate ...])
                         --unit 1 --range holding:0-99 [--range ...] [-o template.yaml] [-y]
   sme-modbus-sim record (target as for scan) --unit 1 (--template FILE_OR_NAME | -c CONFIG --device NAME)
@@ -40,6 +41,25 @@ DEFAULT_CONFIG = next((p for p in (_PKG / "configs" / "demo-site.yaml", _PKG.par
 USER_CONFIG_NAME = "config.yaml"
 
 log = logging.getLogger(APP_NAME)
+
+DESCRIPTION = ("Modbus slave (server) device simulator with a web UI: Modbus TCP, UDP, TLS, RTU over TCP, "
+               "serial RTU and serial ASCII.")
+EPILOG = f"""subcommands:
+  {APP_NAME} [run] [options]            start the simulator (default; options above)
+  {APP_NAME} validate [-c] CONFIG       check a config file (exit 0 = valid, 2 = error)
+  {APP_NAME} templates                  list the device templates
+  {APP_NAME} init [PATH] [--preset minimal|serial|demo] [--force]
+                                            write a commented starter config (default ./sme-modbus-sim.yaml)
+  {APP_NAME} scan ...                   read-only scan of a real device into a template
+  {APP_NAME} record ...                 read-only polling of a real device into a replay CSV
+  run "{APP_NAME} SUBCOMMAND --help" for the options of a subcommand.
+
+notes:
+  Without -c the bundled demo config (configs/demo-site.yaml) is used; the Windows exe uses
+  ~/.{APP_NAME}/config.yaml, created from it on the first run.
+  --host / --http-port are for the web UI only. The Modbus listeners (type, host, port or serial
+  device) are set in the config file under listeners:.
+  On start the listeners, their unit ids and a master command line for each are printed."""
 
 
 def user_data_dir() -> Path:
@@ -298,13 +318,14 @@ def main(argv=None) -> int:
         return _validate(rest[1:])
     if rest[:1] == ["templates"]:
         return _templates(rest[1:])
+    if rest[:1] == ["init"]:
+        from .onboarding import init_main
+
+        return init_main(rest[1:], APP_NAME, DEFAULT_CONFIG)
     if rest[:1] == ["run"]:
         rest = rest[1:]
-    ap = argparse.ArgumentParser(prog=APP_NAME,
-                                 description="Modbus TCP / RTU over TCP device simulator with a web UI "
-                                             "(subcommands: run, validate [-c] CONFIG, templates, scan, record); "
-                                             "default config: the bundled configs/demo-site.yaml "
-                                             "(Windows exe: ~/.sme-modbus-sim/config.yaml, created from it)")
+    ap = argparse.ArgumentParser(prog=APP_NAME, description=DESCRIPTION, epilog=EPILOG,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     add_common_args(ap, default_http_port=DEFAULT_HTTP_PORT, app_name=APP_NAME, version=__version__)
     args = ap.parse_args(rest)
 
@@ -326,6 +347,14 @@ def main(argv=None) -> int:
     except Exception as e:
         print(f"config error: {e}", file=sys.stderr)
         return 2
+
+    from .onboarding import check_ports, listener_summary
+
+    err = check_ports(engine, args.host, args.http_port, path)
+    if err:
+        print(f"error: {err}", file=sys.stderr)
+        return 2
+    print(listener_summary(engine), flush=True)
 
     from .web import create_app
 
