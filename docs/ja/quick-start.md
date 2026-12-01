@@ -61,6 +61,19 @@ Python 3.11 以上が必要です。オプション:
 | `--no-browser` | ブラウザを開きません |
 | `validate [-c] CONFIG` | 設定ファイル（ビヘイビア式を含む）を検証して終了します（0 = 正常、2 = エラー） |
 | `templates` | デバイステンプレートを一覧表示します |
+| `init [PATH] [--preset minimal\|serial\|demo] [--force]` | コメント付きのひな形設定ファイルを書き出します（既定 `./sme-modbus-sim.yaml`。既存ファイルは `--force` のときだけ上書き） |
+
+起動時に Modbus リスナーの一覧（アドレスまたはシリアルデバイス、ユニット ID = デバイス）と、リスナーごとに
+そのままコピーして使える `modpoll` コマンドを表示します（`0.0.0.0` は `127.0.0.1` と表示）。リスナーのポートや
+Web UI のポートが使用中の場合は、ポートと変更箇所（設定の `listeners[].port`、または `--http-port`）を示す
+`error:` 1 行を出して終了します（終了コード 2）。`--host` / `--http-port` は Web UI 用で、Modbus のポートは
+設定ファイルの `listeners:` で指定します。
+
+```bash
+sme-modbus-sim init my-site.yaml          # プリセット: minimal（既定）、serial、demo
+sme-modbus-sim validate my-site.yaml
+sme-modbus-sim -c my-site.yaml
+```
 
 ## Modbus マスターから接続する
 

@@ -1,0 +1,43 @@
+# SME ModbusSim starter configuration (preset: serial).
+#
+# Check it:  sme-modbus-sim validate sme-modbus-sim.yaml
+# Start it:  sme-modbus-sim -c sme-modbus-sim.yaml        (web UI: http://127.0.0.1:8081/)
+# Then poll from the other end of the serial link, e.g.:
+#            modpoll -m rtu -b 19200 -d 8 -p even -a 1 -0 -r 0 -c 4 -t 4 COM6
+#
+# Notes:
+# - Set port to your serial device: COM5 on Windows, /dev/ttyUSB0 on Linux, /dev/tty.usbserial-* on macOS,
+#   or a pyserial URL. A serial port that cannot be opened only marks that listener as error;
+#   the other listeners keep running.
+# - port: pty (Linux, macOS, WSL2 only, not Windows) creates a pseudo-terminal pair instead; the device
+#   under test opens the other end, optionally through a fixed symlink: link: /tmp/modbus-sim
+# - Addresses are 0-based protocol addresses (modpoll needs -0, or add 1 to every address).
+# - Quote label strings such as "ON" / "OFF" / "yes": YAML 1.1 reads them as booleans.
+
+simulation:
+  tick_seconds: 1
+  running: true
+
+listeners:
+  - id: rtu1
+    type: rtu            # serial RTU; use ascii for Modbus ASCII (default 7 data bits, even parity)
+    port: COM5           # serial device, see the notes above
+    baudrate: 19200      # Serial Line V1.02 default
+    parity: E            # E / N / O; with N the specification asks for stopbits: 2
+    stopbits: 1
+    # bytesize: 8
+  # A serial gateway that speaks RTU frames over TCP can be simulated on a TCP port instead:
+  # - {id: gw1, type: rtu_over_tcp, host: 0.0.0.0, port: 5021}
+
+devices:
+  - name: Meter-1
+    description: Energy meter on the RS-485 bus
+    unit_id: 1           # Modbus slave address 1..247
+    template: power_meter
+    params: {voltage_v: 230, base_load_kw: 10}
+
+  - name: Sensor-1
+    description: Temperature / humidity sensor
+    unit_id: 2
+    template: env_sensor
+    params: {temperature_c: 24}

@@ -114,6 +114,19 @@ Open http://127.0.0.1:8081/ . Python 3.11 or newer.
 | `--no-browser` | Do not open the browser |
 | `validate [-c] CONFIG` | Check a config file, including behavior expressions, and exit (0 = valid, 2 = error) |
 | `templates` | List the device templates |
+| `init [PATH] [--preset minimal\|serial\|demo] [--force]` | Write a commented starter config (default `./sme-modbus-sim.yaml`; an existing file is only replaced with `--force`) |
+
+On start the simulator prints its Modbus listeners (address or serial device, unit id = device) and one
+copyable `modpoll` command per listener, with `0.0.0.0` shown as `127.0.0.1`. When a listener port or the web UI
+port is already in use it stops with one `error:` line naming the port and what to change (`listeners[].port` in
+the config, or `--http-port`), exit code 2. `--host` / `--http-port` only concern the web UI; the Modbus ports
+are set under `listeners:` in the config.
+
+```bash
+sme-modbus-sim init my-site.yaml          # presets: minimal (default), serial, demo
+sme-modbus-sim validate my-site.yaml
+sme-modbus-sim -c my-site.yaml
+```
 
 The demo config has four devices: a battery PCS (unit 1), a BMS (unit 2), a grid meter (unit 3) on Modbus TCP
 port **5020**, and a room sensor (unit 4) reachable only through the RTU-over-TCP listener on port **5021**.

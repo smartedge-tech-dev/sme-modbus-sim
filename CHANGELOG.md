@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `sme-modbus-sim init [PATH] [--preset minimal|serial|demo] [--force]` writes a commented starter configuration (default `./sme-modbus-sim.yaml`; an existing file is only replaced with `--force`).
+- On start the simulator prints its Modbus listeners with the unit ids (devices) on each and one copyable `modpoll` command per listener (`0.0.0.0` shown as `127.0.0.1`).
+
+### Changed
+
+- A listener port or web UI port that is already in use now stops the start with one `error:` line naming the port and what to change (`listeners[].port` or `--http-port`), exit code 2, instead of a traceback (exit code 3) after the web UI URL was already printed.
+- `--help` lists all transports (TCP, UDP, TLS, RTU over TCP, serial RTU / ASCII) and every subcommand, and explains that `--host` / `--http-port` are for the web UI while the Modbus ports are set under `listeners:`.
+
 ## [0.3.5] - 2026-12-01
 
 ### Changed

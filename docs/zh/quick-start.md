@@ -61,6 +61,18 @@ python -m venv .venv
 | `--no-browser` | 不自动打开浏览器 |
 | `validate [-c] CONFIG` | 校验配置文件（含行为表达式）后退出（0 = 有效，2 = 错误） |
 | `templates` | 列出设备模板 |
+| `init [PATH] [--preset minimal\|serial\|demo] [--force]` | 生成带注释的起步配置文件（默认 `./sme-modbus-sim.yaml`；已有文件只在 `--force` 时覆盖） |
+
+启动时会打印 Modbus 监听器一览（地址或串口设备、站号 = 设备），并为每个监听器给出一条可直接复制运行的 `modpoll`
+命令（`0.0.0.0` 显示为 `127.0.0.1`）。监听器端口或 Web UI 端口已被占用时，只输出一行 `error:`，指明端口和改法
+（配置里的 `listeners[].port`，或 `--http-port`），退出码 2。`--host` / `--http-port` 只针对 Web UI，Modbus 端口在
+配置文件的 `listeners:` 中设置。
+
+```bash
+sme-modbus-sim init my-site.yaml          # 预设：minimal（默认）、serial、demo
+sme-modbus-sim validate my-site.yaml
+sme-modbus-sim -c my-site.yaml
+```
 
 ## 连接 Modbus 主站
 
