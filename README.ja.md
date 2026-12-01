@@ -17,27 +17,26 @@ Windows / Linux / Docker で動作します。蓄電池 PCS、BMS、電力量計
 あるいは YAML で記述した任意のレジスタマップを模擬し、実際の Modbus マスター（EMS、ゲートウェイ、modpoll、
 pymodbus など）が読み書きする様子を、値の変化とともにブラウザで確認できます。
 
-- **1 つのポートで複数デバイス。** 1 つのリスナーが複数のユニット ID を受け持ち、1 台のデバイスを複数のリスナーに
-  接続することもできます。Modbus TCP、Modbus UDP、Modbus/TCP Security（TLS）、Modbus RTU over TCP（シリアルゲートウェイ向け）、シリアル RTU、シリアル ASCII（COM ポート / tty）を同時に利用できます。
-- **独自のプロトコルコア。** ファンクションコード 01 / 02 / 03 / 04 / 05 / 06 / 0F / 10 / 16 / 17 / 2B-0E（16 進）に対応し、標準の例外
-  レスポンスを返します。シリアルリスナーは診断ファンクションコード 07 / 08 / 0B / 0C / 11 にも応答します。Modbus TCP / RTU 互換のフレーミング（MBAP、CRC-16）です。
-- **豊富なデータ型。** `bool`、`int16` / `uint16`、`int32` / `uint32`、`int64` / `uint64`、`float32` / `float64`、
-  `string`、`enum`、レジスタ内ビットに対応し、バイトオーダー・ワードオーダー（ABCD / CDAB / BADC / DCBA）、
-  スケールとオフセットを指定できます。
-- **リアルな挙動。** PCS は出力指令値に向かってランプ制御で追従し、BMS は PCS の電力から SOC を積算し、
-  電力量計は需要から PCS 出力を差し引いた値を示します。正弦波、ランダムウォーク、式、カウンター、パルス、
-  CSV リプレイを使えます。
-- **ライブ UI。** WebSocket でリアルタイム更新されるポイント一覧、ブラウザからの書き込み、ポイントごとの履歴、
-  Modbus 通信ログを備えます。UI は英語・日本語・簡体字中国語です。
-- **テンプレート。** 蓄電池 PCS / BMS / 電力量計 / センサーの汎用テンプレート、SunSpec PV インバーター・電力量計テンプレート、ユーザーローカルテンプレート、「デバイスをテンプレートとして保存」。
-- **障害注入。** 遅延、無応答、例外、CRC 不正、切断などを UI・REST・プリセットから注入できます。
-- **設定が容易。** YAML や Excel ポイント一覧を編集し、UI でデバイス管理・テンプレート閲覧を行い、設定ファイルへ保存できます。
-
 本プロジェクト向けに書かれた asyncio ベースのプロトコルコア、FastAPI、pyserial で構成されています。フロントエンドの
 ビルド工程はありません。
 
 SME ModbusSim は無料の MIT ライセンスで、[smart-edge（智届科技）](https://smartedge-tech.com) が開発しています。
 カスタム開発も承ります。[商用サポート・カスタム開発](#商用サポートカスタム開発) をご覧ください。
+
+## 主な機能
+
+- **6 種類のトランスポート** — Modbus TCP、Modbus UDP、Modbus/TCP Security（TLS、クライアント証明書とロール）、RTU over TCP、シリアル RTU、シリアル ASCII を同時に利用可能（[リスナー](https://smartedge-tech-dev.github.io/sme-modbus-sim/ja/configuration/#listeners)）。
+- **1 ポートで複数デバイス** — 1 つのリスナーが複数のユニット ID を受け持ち、1 台のデバイスを複数のリスナーに接続可能。
+- **独自のプロトコルコア** — ファンクションコード 01〜06、0F、10、16、17、2B/0E と標準の例外レスポンス、シリアル診断 07 / 08 / 0B / 0C / 11。
+- **豊富なデータ型** — `bool` / `bit`、16 / 32 / 64 ビット整数、`float32` / `float64`、`string`、`enum`、バイト / ワードオーダー、スケール、オフセット（[ポイント](https://smartedge-tech-dev.github.io/sme-modbus-sim/ja/configuration/#points)）。
+- **リアルな挙動** — PCS は出力指令値へランプ追従、BMS は SOC を積算、電力量計はサイトの収支を表示。正弦波、ランダムウォーク、式、カウンター、パルス、CSV リプレイ（[挙動](https://smartedge-tech-dev.github.io/sme-modbus-sim/ja/behaviors-templates/)）。
+- **テンプレート** — 蓄電池 PCS、BMS、電力量計、センサー、SunSpec PV インバーター / 電力量計 / DER / 蓄電池、ユーザーローカルテンプレート、「デバイスをテンプレートとして保存」。
+- **障害注入** — 遅延、無応答、例外、CRC 不正、切断などを UI・REST・プリセットから（[障害注入](https://smartedge-tech-dev.github.io/sme-modbus-sim/ja/faults/)）。
+- **実機のスキャンと記録** — 読み取り専用スキャンでデータ型を推定してテンプレート化、記録でリプレイ用 CSV を作成（[スキャン](https://smartedge-tech-dev.github.io/sme-modbus-sim/ja/quick-start/)）。
+- **ライブ Web UI** — WebSocket によるライブ値、書き込み、トレンド、通信ログ、統計。デバイスは UI・YAML・[Excel](https://smartedge-tech-dev.github.io/sme-modbus-sim/ja/excel/) で編集。英語・日本語・簡体字中国語。
+- **どこでも動作** — Windows exe、マルチアーキテクチャ Docker（amd64 / arm64 / arm/v7）とオフラインアーカイブ、`pip install`。
+
+> SunSpec Alliance とは提携・推奨・認証の関係にありません。`sunspec_pv_inverter`（モデル 1, 103, 120-123, 160）、`sunspec_meter`（モデル 1, 203）、`sunspec_der`（モデル 1, 701-705）、`sunspec_battery`（モデル 1, 802, 803）テンプレートは、公開されている SunSpec モデル定義（Apache-2.0）から生成した、SunSpec Modbus モデルを実装するものです。特定メーカーのレジスタマップは内蔵していません。お手元のマップは Excel またはユーザーローカルテンプレートで非公開のまま取り込めます。
 
 ## スクリーンショット
 
@@ -137,19 +136,6 @@ print(client.read_holding_registers(0, count=2, device_id=1).registers)
 client.write_register(0, 200, device_id=1)   # PCS-1 p_setpoint = 20.0 kW（int16 x0.1）
 client.close()
 ```
-
-## ロードマップ
-
-0.1.0 でリリース済み: Modbus TCP、RTU over TCP、シリアル RTU、ファンクションコード
-01 / 02 / 03 / 04 / 05 / 06 / 0F / 10 / 16 / 17 / 2B-0E、障害注入（UI・REST・プリセット）、Excel ポイント一覧の
-入出力、ユーザーローカルテンプレートと「デバイスをテンプレートとして保存」、汎用テンプレートと SunSpec PV インバーター /
-電力量計 / DER（701-705）/ 蓄電池（802, 803）テンプレート、実機の読み取り専用スキャン / 記録、デバイス管理とテンプレートブラウザー付き Web UI、Windows exe、マルチアーキテクチャ Docker、オフラインアーカイブ。
-
-0.2.0 でリリース済み: シリアル Modbus ASCII、ドライバー不要のシリアル試験用 pty ペア内蔵（Linux / macOS / WSL2）、シリアル診断ファンクションコード 07 / 08 / 0B / 0C / 11。
-
-0.3.0 でリリース済み: Modbus UDP リスナー、クライアント証明書とロールベース認可に対応した Modbus/TCP Security（TLS）リスナー、読み取り専用 scan / record クライアントの UDP / TLS 対応。
-
-> SunSpec Alliance とは提携・推奨・認証の関係にありません。`sunspec_pv_inverter`（モデル 1, 103, 120-123, 160）、`sunspec_meter`（モデル 1, 203）、`sunspec_der`（モデル 1, 701-705）、`sunspec_battery`（モデル 1, 802, 803）テンプレートは、公開されている SunSpec モデル定義（Apache-2.0）から生成した、SunSpec Modbus モデルを実装するものです。特定メーカーのレジスタマップは内蔵していません。お手元のマップは Excel またはユーザーローカルテンプレートで非公開のまま取り込めます。
 
 ## smart-edge のシミュレータシリーズ
 
