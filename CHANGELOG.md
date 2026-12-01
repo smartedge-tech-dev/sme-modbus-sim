@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-01
+
+### Changed
+
+- README and documentation home page: a short Features list (transports, function codes, data types, behaviors, templates, fault injection, scan / record, web UI and API, packaging) replaces the long feature paragraphs and the roadmap, which only listed released items.
+
+### Fixed
+
+- Documentation checked against the code, in English, Japanese and Chinese: the Windows download is `sme-modbus-sim-v<version>-windows.exe`; the `sunspec_sf` datatype and the `scale_ref` / `nullable` point keys are listed in the configuration reference; TLS listeners are named where unit 0 / 255 aliasing, `disconnect`, `corrupt_crc` and `wrong_transaction_id` apply, and serial ASCII for `disconnect`; `expr` behaviors mention `pv(device, point)`, `t`, `dt` and `hour`; the TLS host-name note says the same in every language.
+
 ## [0.3.4] - 2026-11-28
 
 ### Fixed
