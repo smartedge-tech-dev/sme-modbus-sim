@@ -37,7 +37,7 @@ devices:
 | `host`, `port` | `tcp` / `rtu_over_tcp`：绑定地址与 TCP 端口（默认 5020；1024 以下需要权限）。`udp`：绑定地址与 UDP 端口（1-65535，默认 5020）。`tls`：绑定地址与 TCP 端口（默认 8020；注册端口为 802）。`rtu` / `ascii`：`port` 为串口设备（`COM5`、`/dev/ttyUSB0`）、pyserial URL（`socket://host:port`、`rfc2217://...`）或 `pty`（见下文），`host` 被忽略 |
 | `unit_id_mode` | `strict`：只响应已配置的站号。`any`：所有站号都路由到 `default_unit` |
 | `unknown_unit` | `strict` 模式下：`ignore`（与真实总线一样不响应）或 `exception`（网关异常） |
-| `default_unit` | `any` 模式以及 TCP 站号 0 / 255 使用的站号 |
+| `default_unit` | `any` 模式以及 TCP / UDP / TLS 站号 0 / 255 使用的站号 |
 | `baudrate`, `bytesize`, `parity`, `stopbits` | 仅 `rtu` / `ascii`。默认 19200（规格默认值）、8（`ascii` 为 7）、`E`、1。`rtu` 只能 8 位数据位，`ascii` 可为 7 或 8。`parity`：`E` / `O` / `N`；`N` 时默认 2 位停止位（Serial Line V1.02）。`N` + `stopbits: 1` 作为常见但不符合规格的设置也可接受 |
 | `strict_timing` | 仅 `rtu`（默认 `false`）。`true`：帧内字符间隔超过 t1.5 即丢弃该帧，静默恰好 t3.5 即帧结束。`false`：不检查 t1.5，静默 max(t3.5, 20 ms) 视为帧结束（USB 转串口适配器会成批送出字节） |
 | `char_timeout` | 仅 `ascii`（默认 1 s）。超过这么久没有新字符，就丢弃未完成的帧 |
@@ -85,7 +85,7 @@ listeners:
 | `crl` | 可选的 CRL（PEM），检查客户端证书本身（leaf）。需要 `ca` |
 | `roles` | 角色 -> `all`、`read` 或功能码列表（1-127）的映射。需要 `ca` |
 
-- 最低 TLS 1.2，允许 TLS 1.3。TLS 1.2 的密码套件限于 ECDHE 搭配 AES-GCM 或 ChaCha20（包含规格要求的 `TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256`）；不启用压缩。不检查客户端所连的主机名（规格没有定义检查）。
+- 最低 TLS 1.2，允许 TLS 1.3。TLS 1.2 的密码套件限于 ECDHE 搭配 AES-GCM 或 ChaCha20（包含规格要求的 `TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256`）；不启用压缩。不检查主机名（规格没有定义检查）：监听器不把客户端证书与对端地址比对，scan / record 客户端也不把服务器证书与所连主机名比对。
 - **角色。** 角色取自客户端证书中 OID 为 `1.3.6.1.4.1.50316.802.1` 的扩展（UTF8String）。该扩展必须是非 critical：OpenSSL 会拒绝带有未知 critical 扩展的证书，握手将失败（`CERTIFICATE_VERIFY_FAILED`）。
 - **授权。** 没有 `roles` 就不做授权。配置了 `roles` 时，列出的角色获得相应权限；未列出的角色或不带角色的证书只能读（FC 01、02、03、04 和 2B/0E）。被拒绝的请求返回异常 01（Illegal Function，规格 R-31），并在 trace 中记为 rx 事件，错误为 `not authorized (role 'x')` 或 `not authorized (no role)`；连接保持打开。授权只按功能码判断（规格的授权输入是角色与功能码），不按地址范围；并且在故障注入之前检查。
 - 握手失败会在 trace 中记为 rx 事件 "TLS handshake failed"（附原因），然后关闭连接。故障注入与 `tcp` 相同。
@@ -210,11 +210,13 @@ listeners:
 | `name`, `description`, `units` | 名称、说明、单位 |
 | `table` | `coil`、`discrete`、`input` 或 `holding` |
 | `address` | 从 0 开始的协议地址；省略时自动分配 |
-| `datatype` | `bool`、`bit`、`uint16`、`int16`、`uint32`、`int32`、`float32`、`uint64`、`int64`、`float64`、`string`、`enum` |
+| `datatype` | `bool`、`bit`、`uint16`、`int16`、`uint32`、`int32`、`float32`、`uint64`、`int64`、`float64`、`string`、`enum`、`sunspec_sf`（SunSpec 比例因子，int16） |
 | `count` | `string` 占用的寄存器数（每个寄存器 2 个字符） |
 | `bit` | `datatype: bit` 的位号 0-15（holding / input 寄存器中的一位） |
 | `byte_order`, `word_order` | 覆盖设备默认值 |
 | `scale`, `offset` | 寄存器值 = (工程值 − offset) / scale |
+| `scale_ref` | `sunspec_sf` 点的名称；工程值 = 原始值 x 10^sf（[SunSpec](behaviors-templates.md#sunspec)） |
+| `nullable` | `true` 时，该类型的“未实现”值（如 int16 的 0x8000、float32 的 NaN）显示为 `null` |
 | `access` | `r` 或 `rw`；写入 `r` 点会返回异常 02 |
 | `value` | 初始值 |
 | `min`, `max` | 数值上下限 |
@@ -241,7 +243,7 @@ float32 的 1.0（0x3F800000）发送如下：
 | 设备（unit） | 点位 | 行为 |
 |---|---|---|
 | PV-1（1，`custom`） | `p_ac` | `40 * max(0, sin(pi * (hour - 6) / 12)) * cloud_factor`（06:00–18:00 发电；`cloud_factor` 为 0.7–1.0 的随机游走） |
-| Load-1（2，`custom`） | `active_power` | `20 + 15 * exp(-((hour - 8) ** 2) / 4) + 25 * exp(-((hour - 19) ** 2) / 6) + noise(0.5)` |
+| Load-1（2，`custom`） | `active_power` | `max(0, 20 + 15 * exp(-((hour - 8) ** 2) / 4) + 25 * exp(-((hour - 19) ** 2) / 6) + noise(0.5))` |
 | PCS-1（3，`battery_pcs`） | `p_actual` | `run_command` 为开时以 10 kW/s 斜坡逼近 `p_setpoint`（受 BMS SOC 限制） |
 | BMS-1（4，`bms`） | `soc` | 速率为 `-p_actual / capacity_kwh * 100 / 3600`（%/秒）的 counter，钳位在 0–100 |
 | Meter-1（5，`power_meter`） | `active_power` | `pv('Load-1', 'active_power') - pv('PV-1', 'p_ac') - pv('PCS-1', 'p_actual')` |

@@ -9,7 +9,7 @@ A point with a `behavior` is updated every tick; others keep the value that was 
 | `sine` | `min`, `max`, `period`, `phase`, `noise` | Sine wave between min and max |
 | `random` | `min`, `max` | Uniform noise |
 | `random_walk` | `min`, `max`, `step` | Bounded random walk |
-| `expr` | `expr` | Expression over other points of the same device, e.g. `temperature > 26` |
+| `expr` | `expr` | Expression over points of the same device, other devices via `pv(device, point)`, and `t`, `dt`, `hour`, e.g. `temperature > 26` |
 | `follow` | `target` (point name or expression), `tau`, `noise` | First-order lag toward another point |
 | `ramp` | `target`, `rate` (number or expression) | Rate-limited tracking of another point (units per second) |
 | `counter` | `rate` (number or expression, per second) | Integrates the rate, e.g. energy from power; integer types wrap around at their limit |

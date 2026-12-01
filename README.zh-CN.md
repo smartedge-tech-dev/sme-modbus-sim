@@ -28,7 +28,7 @@ SME ModbusSim 免费且采用 MIT 许可，由 [smart-edge（智届科技）](ht
 - **模板** — 储能 PCS、BMS、电能表、传感器，SunSpec 光伏逆变器 / 电能表 / DER / 电池，用户本地模板，以及“将设备另存为模板”。
 - **故障注入** — 延迟、无响应、异常、错误 CRC、断连等，可通过 UI、REST 或预设注入（[故障注入](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/faults/)）。
 - **扫描与录制真实设备** — 只读扫描推测数据类型并生成模板，录制把设备数据存为回放 CSV（[扫描](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/quick-start/)）。
-- **实时 Web UI** — 通过 WebSocket 实时显示数值，支持写值、趋势、通信日志和统计；设备可在 UI、YAML 或 [Excel](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/excel/) 中编辑；界面支持英文、日文、简体中文。
+- **实时 Web UI** — 通过 WebSocket 实时显示数值，支持写值、趋势、通信日志和统计；设备可在 UI、YAML 或 [Excel](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/excel/) 中编辑；提供 REST / WebSocket [API](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/http-api/)；界面支持英文、日文、简体中文。
 - **随处运行** — Windows exe、多架构 Docker（amd64 / arm64 / arm/v7）及离线包，或 `pip install`。
 
 > 与 SunSpec Alliance 无任何关联，未获其认可或认证。`sunspec_pv_inverter`（模型 1、103、120-123、160）、`sunspec_meter`（模型 1、203）、`sunspec_der`（模型 1、701-705）与 `sunspec_battery`（模型 1、802、803）模板由公开的 SunSpec 模型定义（Apache-2.0）生成，实现 SunSpec Modbus 模型。不内置任何厂商的寄存器表；自有厂商表可通过 Excel 或用户本地模板私下导入。
@@ -53,7 +53,7 @@ SME ModbusSim 免费且采用 MIT 许可，由 [smart-edge（智届科技）](ht
 
 ### Windows exe
 
-从 [Releases](https://github.com/smartedge-tech-dev/sme-modbus-sim/releases/latest) 下载 `sme-modbus-sim-<version>-windows.exe` 并运行，浏览器会打开 http://127.0.0.1:8081/ 。
+从 [Releases](https://github.com/smartedge-tech-dev/sme-modbus-sim/releases/latest) 下载 `sme-modbus-sim-v<version>-windows.exe` 并运行，浏览器会打开 http://127.0.0.1:8081/ 。
 不带 `-c` 启动时，exe 使用 `%USERPROFILE%\.sme-modbus-sim\config.yaml`（首次运行时由内置演示配置复制生成），
 因此用 **文件 > 保存** 保存的修改在重启后仍然保留。
 

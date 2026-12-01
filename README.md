@@ -32,7 +32,7 @@ custom development is available, see [Commercial support & custom development](#
 - **Templates** — battery PCS, BMS, meter and sensor, SunSpec PV inverter / meter / DER / battery, your own user-local templates and "save device as template".
 - **Fault injection** — delays, no response, exceptions, bad CRC, disconnects and more, from the UI, REST or presets ([faults](https://smartedge-tech-dev.github.io/sme-modbus-sim/faults/)).
 - **Scan & record real devices** — a read-only scan guesses datatypes and saves a template; record polls a device into a replay CSV ([scan](https://smartedge-tech-dev.github.io/sme-modbus-sim/quick-start/#scan-and-record-a-real-device)).
-- **Live web UI** — live values over WebSocket, writes, trends, traffic log and statistics; edit devices in the UI, YAML or [Excel](https://smartedge-tech-dev.github.io/sme-modbus-sim/excel/); English / Japanese / Simplified Chinese.
+- **Live web UI** — live values over WebSocket, writes, trends, traffic log and statistics; edit devices in the UI, YAML or [Excel](https://smartedge-tech-dev.github.io/sme-modbus-sim/excel/); REST / WebSocket [API](https://smartedge-tech-dev.github.io/sme-modbus-sim/http-api/); English / Japanese / Simplified Chinese.
 - **Runs anywhere** — Windows exe, multi-arch Docker (amd64 / arm64 / arm/v7) with offline archives, or `pip install`.
 
 > Not affiliated with, endorsed by, or certified by SunSpec Alliance. The `sunspec_pv_inverter` (models 1, 103, 120-123, 160) and `sunspec_meter` (models 1, 203), `sunspec_der` (models 1, 701-705) and `sunspec_battery` (models 1, 802, 803) templates are generated from the public SunSpec model definitions (Apache-2.0) and implement SunSpec Modbus models. No vendor register maps are built in; import your own privately via Excel or user-local templates.
@@ -58,7 +58,7 @@ custom development is available, see [Commercial support & custom development](#
 
 ### Windows exe
 
-Download `sme-modbus-sim-<version>-windows.exe` from the [Releases](https://github.com/smartedge-tech-dev/sme-modbus-sim/releases/latest)
+Download `sme-modbus-sim-v<version>-windows.exe` from the [Releases](https://github.com/smartedge-tech-dev/sme-modbus-sim/releases/latest)
 page and run it. The browser opens the UI at http://127.0.0.1:8081/ .
 Without `-c` the exe uses `%USERPROFILE%\.sme-modbus-sim\config.yaml`, created from the bundled demo site on the
 first run, so **File > Save** keeps your changes across restarts.
