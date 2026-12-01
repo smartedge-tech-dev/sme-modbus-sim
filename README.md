@@ -17,24 +17,25 @@ and Docker. Simulate battery PCS, BMS, power meters, environment
 sensors — or any register map you describe in YAML — and watch the values change in the browser while a real
 Modbus master (your EMS, a gateway, modpoll, pymodbus…) reads and writes them.
 
-- **Many devices, one port.** One listener serves many unit IDs; a device can also be attached to several listeners.
-  Modbus TCP, Modbus UDP, Modbus/TCP Security (TLS), Modbus RTU over TCP (for serial gateways) serial RTU and serial ASCII (COM port / tty) are supported side by side.
-- **Own protocol core.** Function codes 01, 02, 03, 04, 05, 06, 0F, 10, 16, 17 and 2B/0E (hex) with standard exception responses; serial listeners also answer the diagnostic function codes 07, 08, 0B, 0C and 11.
-  Modbus TCP / RTU compatible framing (MBAP and CRC-16).
-- **All the data types.** `bool`, `int16` / `uint16`, `int32` / `uint32`, `int64` / `uint64`, `float32` / `float64`,
-  `string`, `enum`, bit-in-register, with byte order and word order (ABCD / CDAB / BADC / DCBA), scale and offset.
-- **Realistic behavior.** A PCS ramps toward its power set point, the BMS integrates SOC from the PCS power, the
-  meter shows site load minus PCS power. Sine, random walk, expressions, counters, pulses and CSV replay.
-- **Live UI.** Point table with live values over WebSocket, write from the browser, history per point, a Modbus
-  traffic log, statistics push. English, Japanese and Simplified Chinese.
-- **Templates.** Generic battery PCS / BMS / meter / sensor templates, SunSpec PV inverter and meter templates, user-local templates, and "save device as template".
-- **Fault injection.** Delay, no response, exceptions, bad CRC, disconnects and more, from the UI, REST or presets.
-- **Configurable.** Edit YAML or an Excel point list, manage devices and browse templates in the UI, save back to the config file.
-
 Built on an asyncio protocol core written for this project, FastAPI and pyserial. No front-end build step.
 
 SME ModbusSim is free and MIT-licensed, developed by [smart-edge (智届科技)](https://smartedge-tech.com) —
 custom development is available, see [Commercial support & custom development](#commercial-support--custom-development).
+
+## Features
+
+- **Six transports** — Modbus TCP, Modbus UDP, Modbus/TCP Security (TLS with client certificates and roles), RTU over TCP, serial RTU and serial ASCII, side by side ([listeners](https://smartedge-tech-dev.github.io/sme-modbus-sim/configuration/#listeners)).
+- **Many devices, one port** — one listener serves many unit IDs, and one device can sit on several listeners.
+- **Own protocol core** — function codes 01–06, 0F, 10, 16, 17 and 2B/0E with standard exceptions, plus serial diagnostics 07 / 08 / 0B / 0C / 11.
+- **All the data types** — `bool` / `bit`, 16 / 32 / 64-bit integers, `float32` / `float64`, `string`, `enum`, with byte / word order, scale and offset ([points](https://smartedge-tech-dev.github.io/sme-modbus-sim/configuration/#points)).
+- **Realistic behavior** — the PCS ramps to its set point, the BMS integrates SOC, the meter balances the site; sine, random walk, expressions, counters, pulses, CSV replay ([behaviors](https://smartedge-tech-dev.github.io/sme-modbus-sim/behaviors-templates/)).
+- **Templates** — battery PCS, BMS, meter and sensor, SunSpec PV inverter / meter / DER / battery, your own user-local templates and "save device as template".
+- **Fault injection** — delays, no response, exceptions, bad CRC, disconnects and more, from the UI, REST or presets ([faults](https://smartedge-tech-dev.github.io/sme-modbus-sim/faults/)).
+- **Scan & record real devices** — a read-only scan guesses datatypes and saves a template; record polls a device into a replay CSV ([scan](https://smartedge-tech-dev.github.io/sme-modbus-sim/quick-start/#scan-and-record-a-real-device)).
+- **Live web UI** — live values over WebSocket, writes, trends, traffic log and statistics; edit devices in the UI, YAML or [Excel](https://smartedge-tech-dev.github.io/sme-modbus-sim/excel/); English / Japanese / Simplified Chinese.
+- **Runs anywhere** — Windows exe, multi-arch Docker (amd64 / arm64 / arm/v7) with offline archives, or `pip install`.
+
+> Not affiliated with, endorsed by, or certified by SunSpec Alliance. The `sunspec_pv_inverter` (models 1, 103, 120-123, 160) and `sunspec_meter` (models 1, 203), `sunspec_der` (models 1, 701-705) and `sunspec_battery` (models 1, 802, 803) templates are generated from the public SunSpec model definitions (Apache-2.0) and implement SunSpec Modbus models. No vendor register maps are built in; import your own privately via Excel or user-local templates.
 
 ## Screenshots
 
@@ -134,19 +135,6 @@ print(client.read_holding_registers(0, count=2, device_id=1).registers)
 client.write_register(0, 200, device_id=1)   # PCS-1 p_setpoint = 20.0 kW (int16 x0.1)
 client.close()
 ```
-
-## Roadmap
-
-Released in 0.1.0: Modbus TCP, RTU over TCP and serial RTU; function codes
-01 / 02 / 03 / 04 / 05 / 06 / 0F / 10 / 16 / 17 / 2B-0E; fault injection (UI, REST, presets); Excel point-list
-import / export; user-local templates and "save device as template"; generic templates and SunSpec PV inverter /
-meter / DER (701-705) / battery (802, 803) templates; read-only scan / record of real devices; web UI with device management and a template browser; Windows exe, multi-arch Docker, offline archives.
-
-Released in 0.2.0: serial Modbus ASCII; built-in pty pair for serial testing without drivers (Linux / macOS / WSL2); serial diagnostic function codes 07 / 08 / 0B / 0C / 11.
-
-Released in 0.3.0: Modbus UDP listener; Modbus/TCP Security (TLS) listener with client certificates and role-based authorization; UDP and TLS for the read-only scan / record client.
-
-> Not affiliated with, endorsed by, or certified by SunSpec Alliance. The `sunspec_pv_inverter` (models 1, 103, 120-123, 160) and `sunspec_meter` (models 1, 203), `sunspec_der` (models 1, 701-705) and `sunspec_battery` (models 1, 802, 803) templates are generated from the public SunSpec model definitions (Apache-2.0) and implement SunSpec Modbus models. No vendor register maps are built in; import your own privately via Excel or user-local templates.
 
 ## More simulators from smart-edge
 

@@ -14,18 +14,24 @@
 
 一个免费开源（MIT）、带实时 Web UI 的 Modbus TCP / RTU 从站（Slave / Server）模拟器（仿真软件），支持 Windows、Linux 和 Docker。可以模拟储能 PCS、BMS、电能表、环境传感器，或任何用 YAML 描述的寄存器表，并在浏览器中观察数值变化，同时由真实的 Modbus 主站（你的 EMS、网关、modpoll、pymodbus……）读写这些设备。
 
-- **一个端口承载多台设备。** 一个监听器可服务多个站号（unit ID），一台设备也可以挂在多个监听器上。Modbus TCP、Modbus UDP、Modbus/TCP Security（TLS）、Modbus RTU over TCP（用于串口网关）、串口 RTU 与串口 ASCII（COM 口 / tty）可同时使用。
-- **自研协议核心。** 支持功能码 01 / 02 / 03 / 04 / 05 / 06 / 0F / 10 / 16 / 17 / 2B-0E（十六进制），并返回标准异常响应；串口监听器另外支持诊断功能码 07 / 08 / 0B / 0C / 11。帧格式与 Modbus TCP / RTU 兼容（MBAP、CRC-16）。
-- **数据类型齐全。** `bool`、`int16` / `uint16`、`int32` / `uint32`、`int64` / `uint64`、`float32` / `float64`、`string`、`enum`、寄存器内位，可配置字节序、字序（ABCD / CDAB / BADC / DCBA）、比例系数和偏移。
-- **行为逼真。** PCS 按斜率追随功率设定值，BMS 根据 PCS 功率积分 SOC，电能表显示站内负荷减去 PCS 功率。支持正弦、随机游走、表达式、计数器、脉冲和 CSV 回放。
-- **实时 UI。** 通过 WebSocket 实时更新的点表，可在浏览器中写值，每个点有历史曲线，并提供 Modbus 通信日志。界面支持英文、日文和简体中文。
-- **模板。** 储能 PCS / BMS / 电能表 / 传感器通用模板、SunSpec 光伏逆变器与电能表模板、用户本地模板，以及“将设备另存为模板”。
-- **故障注入。** 延迟、无响应、异常、错误 CRC、断连等，可通过 UI、REST 或预设注入。
-- **易于配置。** 编辑 YAML 或 Excel 点表，在 UI 中管理设备、浏览模板，并可保存回配置文件。
-
 基于为本项目编写的 asyncio 协议核心、FastAPI 和 pyserial 构建，无需前端构建步骤。
 
 SME ModbusSim 免费且采用 MIT 许可，由 [smart-edge（智届科技）](https://smartedge-tech.com) 开发，也可承接定制开发，详见[商务支持与定制开发](#商务支持与定制开发)。
+
+## 功能特性
+
+- **六种传输方式** — Modbus TCP、Modbus UDP、Modbus/TCP Security（TLS，支持客户端证书和 role）、RTU over TCP、串口 RTU、串口 ASCII，可同时使用（[监听器](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/configuration/#listeners)）。
+- **一个端口承载多台设备** — 一个监听器服务多个站号（unit ID），一台设备也可挂在多个监听器上。
+- **自研协议核心** — 功能码 01–06、0F、10、16、17、2B/0E 及标准异常响应，另有串口诊断功能码 07 / 08 / 0B / 0C / 11。
+- **数据类型齐全** — `bool` / `bit`、16 / 32 / 64 位整数、`float32` / `float64`、`string`、`enum`，可配置字节序 / 字序、比例系数和偏移（[点位](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/configuration/#points)）。
+- **行为逼真** — PCS 按斜率追随设定值，BMS 积分 SOC，电能表反映站内功率平衡；正弦、随机游走、表达式、计数器、脉冲、CSV 回放（[行为](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/behaviors-templates/)）。
+- **模板** — 储能 PCS、BMS、电能表、传感器，SunSpec 光伏逆变器 / 电能表 / DER / 电池，用户本地模板，以及“将设备另存为模板”。
+- **故障注入** — 延迟、无响应、异常、错误 CRC、断连等，可通过 UI、REST 或预设注入（[故障注入](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/faults/)）。
+- **扫描与录制真实设备** — 只读扫描推测数据类型并生成模板，录制把设备数据存为回放 CSV（[扫描](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/quick-start/)）。
+- **实时 Web UI** — 通过 WebSocket 实时显示数值，支持写值、趋势、通信日志和统计；设备可在 UI、YAML 或 [Excel](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/excel/) 中编辑；界面支持英文、日文、简体中文。
+- **随处运行** — Windows exe、多架构 Docker（amd64 / arm64 / arm/v7）及离线包，或 `pip install`。
+
+> 与 SunSpec Alliance 无任何关联，未获其认可或认证。`sunspec_pv_inverter`（模型 1、103、120-123、160）、`sunspec_meter`（模型 1、203）、`sunspec_der`（模型 1、701-705）与 `sunspec_battery`（模型 1、802、803）模板由公开的 SunSpec 模型定义（Apache-2.0）生成，实现 SunSpec Modbus 模型。不内置任何厂商的寄存器表；自有厂商表可通过 Excel 或用户本地模板私下导入。
 
 ## 截图
 
@@ -120,19 +126,6 @@ print(client.read_holding_registers(0, count=2, device_id=1).registers)
 client.write_register(0, 200, device_id=1)   # PCS-1 p_setpoint = 20.0 kW（int16 x0.1）
 client.close()
 ```
-
-## 路线图
-
-已在 0.1.0 中发布：Modbus TCP、RTU over TCP、串口 RTU；功能码
-01 / 02 / 03 / 04 / 05 / 06 / 0F / 10 / 16 / 17 / 2B-0E；故障注入（UI、REST、预设）；Excel 点表导入导出；
-用户本地模板与“将设备另存为模板”；通用模板以及 SunSpec 光伏逆变器 / 电能表 / DER（701-705）/ 电池（802、803）模板；真实设备的只读扫描 / 录制；带设备管理和模板浏览器的 Web UI；
-Windows exe、多架构 Docker、离线包。
-
-已在 0.2.0 中发布：串口 Modbus ASCII；内置 pty 虚拟串口对，免驱动做串口联调（Linux / macOS / WSL2）；串口诊断功能码 07 / 08 / 0B / 0C / 11。
-
-已在 0.3.0 中发布：Modbus UDP 监听器；Modbus/TCP Security（TLS）监听器，支持客户端证书和按 role 授权；只读 scan / record 客户端支持 UDP 和 TLS。
-
-> 与 SunSpec Alliance 无任何关联，未获其认可或认证。`sunspec_pv_inverter`（模型 1、103、120-123、160）、`sunspec_meter`（模型 1、203）、`sunspec_der`（模型 1、701-705）与 `sunspec_battery`（模型 1、802、803）模板由公开的 SunSpec 模型定义（Apache-2.0）生成，实现 SunSpec Modbus 模型。不内置任何厂商的寄存器表；自有厂商表可通过 Excel 或用户本地模板私下导入。
 
 ## smart-edge 模拟器系列
 
