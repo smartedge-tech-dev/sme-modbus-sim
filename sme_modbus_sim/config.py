@@ -108,8 +108,9 @@ class ListenerConfig(_Model):
             v = str(v).strip()
             if v.lower() == PTY_PORT:
                 if not pty_supported():
-                    raise ValueError("port: pty needs Linux, macOS or WSL2. On Windows use a signed virtual "
-                                     "serial port driver, a pair of USB-RS485 adapters, or type rtu_over_tcp")
+                    raise ValueError("port: pty needs Linux, macOS or WSL2. On Windows use a virtual COM port pair "
+                                     "(e.g. SerialLoom), a pair of USB-RS485 adapters, or type rtu_over_tcp; see "
+                                     "https://smartedge-tech-dev.github.io/sme-modbus-sim/windows-serial/")
                 return PTY_PORT
             return v
         if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 65535:

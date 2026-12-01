@@ -156,7 +156,7 @@ listeners:
 - 被测设备可以随时关闭并重新打开串口。
 - 局限：pty 不传 RTS / CTS / DTR，波特率和校验位设置无效，也不按波特率送出字节，因此测不了 t1.5 / t3.5，请保持 `strict_timing: false`。
 - 被测设备必须以 8N1 打开 pty：在 Linux 上（WSL2 5.15 内核实测），给 pty 设偶/奇校验或 7 位数据位会报 `EINVAL`。线路上的字节不受影响，所以 ASCII 或 8E1 的主站把串口参数改成 8N1 即可。
-- Windows 上不可用：配置校验会报错，并提示可选方案：签名的虚拟串口驱动、两个 USB-RS485 适配器互接，或 `rtu_over_tcp`。
+- Windows 上不可用：配置校验会报错，并提示可选方案：虚拟 COM 口对（例如 SerialLoom）、两个 USB-RS485 适配器互接，或 `rtu_over_tcp`；见 [Windows 串口联调](windows-serial.md)。
 
 ### 功能码
 

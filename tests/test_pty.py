@@ -37,7 +37,7 @@ def test_pty_port_normalised_and_link_optional(posix):
 
 def test_pty_rejected_on_windows(monkeypatch):
     monkeypatch.setattr(config_mod, "pty_supported", lambda: False)
-    with pytest.raises(ValueError, match="Linux, macOS or WSL2.*rtu_over_tcp"):
+    with pytest.raises(ValueError, match=r"Linux, macOS or WSL2.*SerialLoom.*rtu_over_tcp.*/windows-serial/"):
         _cfg({"id": "s", "type": "rtu", "port": "pty"})
 
 

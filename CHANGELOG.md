@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - A listener port or web UI port that is already in use now stops the start with one `error:` line naming the port and what to change (`listeners[].port` or `--http-port`), exit code 2, instead of a traceback (exit code 3) after the web UI URL was already printed.
+- Serial testing on one Windows PC moved from a long paragraph in the README and quick start to its own page (Getting started > Serial testing on Windows, English / Japanese / Chinese): option comparison, `serialloom-cli` steps and troubleshooting. The `port: pty` error on Windows now names SerialLoom and links to that page.
 - `--help` lists all transports (TCP, UDP, TLS, RTU over TCP, serial RTU / ASCII) and every subcommand, and explains that `--host` / `--http-port` are for the web UI while the Modbus ports are set under `listeners:`.
 
 ## [0.3.5] - 2026-12-01

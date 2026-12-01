@@ -11,6 +11,7 @@
 #   the other listeners keep running.
 # - port: pty (Linux, macOS, WSL2 only, not Windows) creates a pseudo-terminal pair instead; the device
 #   under test opens the other end, optionally through a fixed symlink: link: /tmp/modbus-sim
+# - One Windows PC without serial hardware: https://smartedge-tech-dev.github.io/sme-modbus-sim/windows-serial/
 # - Addresses are 0-based protocol addresses (modpoll needs -0, or add 1 to every address).
 # - Quote label strings such as "ON" / "OFF" / "yes": YAML 1.1 reads them as booleans.
 
