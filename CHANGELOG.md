@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Repeatable runs (#24): `simulation.seed` / `--seed N` (the flag wins) seeds the random behaviors (`random`, `random_walk`, `noise`, `expr` random functions) and the probability / jitter of fault rules once at start. sme-sim-common 1.4 has no seed hook, so its process-wide `random` generator is seeded; see Automation and CI for the limits.
+- `GET /readyz` (#24): 200 when every Modbus listener is running, otherwise 503 with each listener's `status` / `error`; `/healthz` stays the token-free liveness probe.
+- Docs: new **Automation and CI** page (en / ja / zh) with a docker compose example (healthcheck, volume, optional `SME_SIM_TOKEN`) and a pytest fixture that starts the simulator headless on free ports with a fixed seed.
 - Behavior editor (sme-sim-common 1.4 F): click a point's Behavior cell to add, change or remove its behavior (form per parameter, or YAML); `PUT /api/devices/{device}/points/{point}/behavior`. Numeric points take every behavior, `bool` / `bit` points only `pulse`, `expr`, `follow`, `string` / `enum` / `sunspec_sf` points none (also enforced for direct REST calls: 400 with the reason). On a template device the edit is stored as a point override on that device; the template is not changed. Applying sets the unsaved-changes marker.
 - sme-sim-common 1.4: the dependency floor is now `sme-sim-common[xlsx]>=1.4,<2`.
 - Optional access token for the web UI / HTTP API / `/ws`: `--token TOKEN` or `SME_SIM_TOKEN` (Bearer header, or `/?token=` once in the browser for a cookie); `GET /healthz` stays open. Without a token nothing changes (#22).

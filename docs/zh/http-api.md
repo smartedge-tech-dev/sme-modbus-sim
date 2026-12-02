@@ -14,6 +14,7 @@ Web UI 使用的就是这套 API，你也可以用脚本调用。所有路由都
 | POST | `/api/config/save` | 把当前配置写回配置文件 |
 | GET | `/api/trace` | 最近的 Modbus 请求 / 响应；查询参数 `limit`、`unit`、`fc`、`listener`、`point` |
 | GET | `/api/stats` | 请求计数 |
+| GET | `/readyz` | 就绪：所有监听器 running 时 200，否则 503（见[自动化与 CI](automation.md)） |
 | GET | `/api/version` | 模拟器版本 |
 | WS | `/ws` | 数值变化、通信记录和事件的实时推送 |
 

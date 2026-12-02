@@ -325,6 +325,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog=APP_NAME, description=DESCRIPTION, epilog=EPILOG,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     add_common_args(ap, default_http_port=DEFAULT_HTTP_PORT, app_name=APP_NAME, version=__version__)
+    ap.add_argument("--seed", type=int, metavar="N",
+                    help="seed the random behaviors and fault rules (overrides simulation.seed) for repeatable runs")
     args = ap.parse_args(rest)
 
     logging.basicConfig(stream=sys.stdout, level=logging.DEBUG if args.verbose else logging.INFO,
@@ -342,7 +344,8 @@ def main(argv=None) -> int:
     try:
         cfg = load_file_checked(path) if path else SimConfig()
         text = Path(path).read_text(encoding="utf-8") if path else None
-        engine = Engine(cfg, Path(path).resolve().parent if path else None, config_text=text, config_path=path)
+        engine = Engine(cfg, Path(path).resolve().parent if path else None, config_text=text, config_path=path,
+                        seed=args.seed)
     except ConfigError as e:  # one located line per error (issue #19)
         print(f"config error: {path}: {len(e.errors)} error(s)\n{e}", file=sys.stderr)
         return 2

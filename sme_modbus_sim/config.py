@@ -52,6 +52,9 @@ class SimulationConfig(_Model):
     time_scale: float = Field(default=1.0, gt=0, le=3600)  # sim seconds per real second
     history_size: int = Field(default=600, ge=10, le=100000)
     running: bool = True
+    # Seeds the random behaviors (random, random_walk, noise, expr random/uniform/noise/gauss) and the
+    # probability / jitter of fault rules once when the engine is created; None = unseeded (issue #24).
+    seed: Optional[int] = None
 
 
 class ListenerConfig(_Model):

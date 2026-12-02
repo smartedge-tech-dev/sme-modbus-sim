@@ -14,6 +14,7 @@ Web UI はこの API を利用しており、スクリプトからも呼び出�
 | POST | `/api/config/save` | 現在の設定を設定ファイルへ書き戻し |
 | GET | `/api/trace` | 直近の Modbus 要求 / 応答。クエリ: `limit`, `unit`, `fc`, `listener`, `point` |
 | GET | `/api/stats` | 要求カウンター |
+| GET | `/readyz` | 準備完了：全リスナーが running なら 200、そうでなければ 503（[自動化と CI](automation.md) 参照） |
 | GET | `/api/version` | シミュレーターのバージョン |
 | WS | `/ws` | 値の変化、通信ログ、イベントのライブストリーム |
 

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import random
 import ssl
 import time
 from collections import deque
@@ -433,6 +434,18 @@ def _write_reason(p: "PointRuntime", value: Any, e: Exception) -> str:
     return msg
 
 
+def seed_random(seed: int) -> None:
+    """Seed the RNG of the value behaviors (issue #24).
+
+    sme-sim-common 1.4 has no seed hook: ``sme_sim_common.behaviors`` draws from the module-level ``random``
+    (``import random as _random``), so this seeds that process-wide RNG. Consequence: engines in one process
+    share it; a run is reproducible when one engine is created and stepped at a time (or one engine per
+    process, as with the CLI). Anything else in the process that draws from ``random`` shifts the sequence."""
+    from sme_sim_common import behaviors as common_behaviors
+
+    common_behaviors._random.seed(seed)
+
+
 class Engine(BaseEngine):
     """Owns the devices, the Modbus listeners and the tick loop. All on one asyncio loop."""
 
@@ -444,9 +457,10 @@ class Engine(BaseEngine):
 
     def __init__(self, config: SimConfig, base_dir: Optional[Path | str] = None, *,
                  config_text: Optional[str] = None, config_path: Optional[Path | str] = None,
-                 listener_overrides: Optional[Dict[str, Dict[str, Any]]] = None):
+                 listener_overrides: Optional[Dict[str, Dict[str, Any]]] = None, seed: Optional[int] = None):
         """``listener_overrides`` = {listener id: {"host": ..., "port": ...}} wins over the config
-        (also after reloads); port 0 binds an ephemeral port (tests)."""
+        (also after reloads); port 0 binds an ephemeral port (tests).
+        ``seed`` (CLI ``--seed``) wins over ``simulation.seed``; see :func:`seed_random`."""
         self.listener_overrides = listener_overrides or {}
         self.sim_epoch = time.time()
         self.trace_buf: Deque[Dict[str, Any]] = deque(maxlen=TRACE_SIZE)
@@ -458,7 +472,11 @@ class Engine(BaseEngine):
         self.servers: Dict[str, Any] = {}
         self.devices: Dict[str, DeviceRuntime] = {}
         self._last: Dict[Tuple[str, str], Any] = {}
-        self.faults = FaultManager(self.publish)  # runtime fault rules (design 5.4), survive reloads
+        self.seed = seed if seed is not None else config.simulation.seed
+        if self.seed is not None:
+            seed_random(self.seed)  # before super().__init__ builds the behaviors
+        # runtime fault rules (design 5.4), survive reloads; own RNG so faults do not shift the behavior sequence
+        self.faults = FaultManager(self.publish, rng=random.Random(self.seed) if self.seed is not None else None)
         super().__init__(config, config_text=config_text, config_path=config_path,
                          base_dir=base_dir)  # base_dir defaults to the config file's directory
 
