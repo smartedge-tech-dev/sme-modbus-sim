@@ -1,9 +1,23 @@
 # 開発
 
 ```powershell
-.venv\Scripts\pip install pytest
+python -m venv .venv
+.venv\Scripts\pip install -r requirements-dev.txt
 .venv\Scripts\python -m pytest -q
 ```
+
+`requirements-dev.txt` は実行時の依存関係とテスト用ツール（pytest、httpx、pymodbus、pysunspec2、cryptography）をインストールします。
+
+## ドキュメント
+
+ドキュメントサイトは MkDocs（Material、3 言語）でビルドします。ツールをインストールし、CI と同じ方法でビルドします。
+
+```powershell
+.venv\Scripts\pip install -r requirements-docs.txt
+.venv\Scripts\python -m mkdocs build --strict
+```
+
+`mkdocs serve` を使うと http://127.0.0.1:8000 でライブプレビューできます。
 
 ## スクリーンショット
 

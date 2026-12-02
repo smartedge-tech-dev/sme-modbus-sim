@@ -17,7 +17,6 @@ from typing import Any, Dict, List, Optional
 import yaml
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
-from pydantic import BaseModel
 from sme_sim_common.behaviors import ReplayTable
 from sme_sim_common.templates import NAME_RE
 from sme_sim_common.web import bad, make_base_app
@@ -35,13 +34,15 @@ from .engine import Engine, behavior_kinds
 STATIC = Path(__file__).resolve().parent / "static"
 
 
-class WriteReq(BaseModel):
-    value: Any
-
-
-class BulkWriteReq(BaseModel):
-    writes: List[Dict[str, Any]]
-    atomic: bool = False
+async def write_body(request: Request) -> Dict[str, Any]:
+    """The request body as a JSON object; anything else is a 400 in the ``bad()`` shape (not FastAPI's 422)."""
+    try:
+        body = await request.json()
+    except ValueError:
+        raise bad(400, "request body is not valid JSON") from None
+    if not isinstance(body, dict):
+        raise bad(400, "request body must be a JSON object")
+    return body
 
 
 def next_free_unit(cfg: SimConfig, listeners: List[str]) -> Optional[int]:
@@ -81,20 +82,33 @@ def modbus_router(engine: Engine, config_path: Optional[str | Path] = None) -> A
         return {"device": device, "point": point, "history": engine.history(device, point)}
 
     @r.post("/api/devices/{device}/points/{point}/write")
-    async def write_point(device: str, point: str, req: WriteReq):
+    async def write_point(device: str, point: str, request: Request):
         point_or_404(device, point)
+        body = await write_body(request)
+        if "value" not in body:
+            raise bad(400, "missing field 'value'")
         try:
-            value = engine.set_point(device, point, req.value)
+            value = engine.set_point(device, point, body["value"])
         except (ValueError, TypeError) as e:
             raise bad(400, e) from None
         return {"device": device, "point": point, "value": value}
 
     @r.post("/api/write")
-    async def bulk_write(req: BulkWriteReq):
+    async def bulk_write(request: Request):
         """Many points in one request (one event, one broadcast). Points that do not exist or reject their value
-        are skipped and listed; with ``atomic`` nothing is written then (400)."""
-        res = engine.set_points(req.writes, atomic=req.atomic)
-        if req.atomic and res["skipped"]:
+        are skipped and listed; with ``atomic`` nothing is written then (400). A malformed body (``writes`` not
+        a list of objects, ``atomic`` not a boolean) is a 400 before anything is written."""
+        body = await write_body(request)
+        writes, atomic = body.get("writes"), body.get("atomic", False)
+        if not isinstance(writes, list):
+            raise bad(400, "'writes' must be a list of {device, point, value} objects")
+        bad_items = [i for i, w in enumerate(writes) if not isinstance(w, dict)]
+        if bad_items:
+            raise bad(400, f"'writes' item(s) {bad_items} must be {{device, point, value}} objects")
+        if not isinstance(atomic, bool):
+            raise bad(400, "'atomic' must be true or false")
+        res = engine.set_points(writes, atomic=atomic)
+        if atomic and res["skipped"]:
             raise bad(400, f"{len(res['skipped'])} write(s) rejected, nothing written",
                       errors=[f"{s['device']}/{s['point']}: {s['reason']}" for s in res["skipped"]])
         return res
@@ -359,32 +373,34 @@ def add_scan_routes(r: APIRouter, engine: Engine) -> None:
     @r.post("/api/scan/apply/device")
     async def apply_device(request: Request):
         body = await body_of(request)
-        result = scan_result()
-        name = body.get("name")
-        if not isinstance(name, str) or not name:
-            raise bad(400, "name: required")
-        if any(d.name == name for d in engine.config.devices):
-            raise bad(409, f"device {name!r} already exists")
-        listeners = body.get("listeners")
-        unit = body.get("unit_id")
-        if unit is None:
-            unit = next_free_unit(engine.config, listeners if listeners is not None else
-                                  [lc.id for lc in engine.config.listeners])
+        # config read-modify-reload under the common edit lock (sme-sim-common#42)
+        async with engine.config_lock:
+            result = scan_result()
+            name = body.get("name")
+            if not isinstance(name, str) or not name:
+                raise bad(400, "name: required")
+            if any(d.name == name for d in engine.config.devices):
+                raise bad(409, f"device {name!r} already exists")
+            listeners = body.get("listeners")
+            unit = body.get("unit_id")
             if unit is None:
-                raise bad(400, "no free unit id (1..247)")
-        try:
-            dev = sc.to_device(result, body.get("edits"), name=name, unit_id=int(unit), listeners=listeners)
-            data = engine.config.model_dump(mode="json", exclude_unset=True, exclude_none=True)
-            data["devices"] = [*data.get("devices", []), dev]
-            cfg = SimConfig.model_validate(data)
-        except (TypeError, ValueError) as e:
-            raise bad(400, e) from None
-        try:
-            await engine.reload(cfg)
-        except Exception as e:  # noqa: BLE001 - the old config keeps running
-            raise bad(400, e) from None
-        engine.log_event("config", f"device {name} added from scan of {result.get('target')}")
-        return {"ok": True, "name": name, "device": dev}
+                unit = next_free_unit(engine.config, listeners if listeners is not None else
+                                      [lc.id for lc in engine.config.listeners])
+                if unit is None:
+                    raise bad(400, "no free unit id (1..247)")
+            try:
+                dev = sc.to_device(result, body.get("edits"), name=name, unit_id=int(unit), listeners=listeners)
+                data = engine.config.model_dump(mode="json", exclude_unset=True, exclude_none=True)
+                data["devices"] = [*data.get("devices", []), dev]
+                cfg = SimConfig.model_validate(data)
+            except (TypeError, ValueError) as e:
+                raise bad(400, e) from None
+            try:
+                await engine.reload(cfg)
+            except Exception as e:  # noqa: BLE001 - the old config keeps running
+                raise bad(400, e) from None
+            engine.log_event("config", f"device {name} added from scan of {result.get('target')}")
+            return {"ok": True, "name": name, "device": dev}
 
     @r.post("/api/scan/apply/replay")
     async def apply_replay(request: Request):
@@ -393,64 +409,66 @@ def add_scan_routes(r: APIRouter, engine: Engine) -> None:
         when the recording came from a template or a point list. Same path as device edits: in-memory config +
         reload (the config file is written only by File > Save)."""
         body = await body_of(request)
-        job = jobs.job
-        if not job or job["kind"] != "record" or job["state"] == "running" or not job.get("result"):
-            raise bad(409, "no finished record job to apply")
-        res, src = job["result"], job["plan"].get("source") or {}
-        name = body.get("device") or src.get("device")
-        if not name:
-            what = f"template {src['template']!r}" if src.get("template") else "a point list"
-            raise bad(400, f"device: required (the recording was made from {what}, not from a configured device)")
-        loop = body.get("loop", True)
-        if not isinstance(loop, bool):
-            raise bad(400, "loop: true or false")
-        idx = next((i for i, d in enumerate(engine.config.devices) if d.name == name), None)
-        if idx is None:
-            raise bad(400, f"device {name!r} not found")
-        cols = list(res.get("columns") or [])
-        if res.get("missing_first"):
-            raise bad(400, f"the first row of {Path(res['path']).name} has empty cells for {res['missing_first']}: "
-                           "replay cannot start a column without a value (and rejects the whole file), so no "
-                           "replay was attached - fill those cells or delete that row first")
-        path = Path(res["path"])
-        try:
-            ReplayTable(path)
-        except ValueError as e:
-            raise bad(400, f"the recorded CSV cannot be replayed: {e}") from None
-        expanded = {p.name: p for p in tpl.expand_device(engine.config.devices[idx])}
-        missing = [c for c in cols if c not in expanded]
-        if missing:
-            raise bad(400, f"device {name!r} has no points {missing} (recorded columns)")
-        base = Path(engine.base_dir or Path.cwd())
-        try:
-            file = path.resolve().relative_to(base.resolve()).as_posix()
-        except ValueError:
-            file = str(path)
-        data = engine.config.model_dump(mode="json", exclude_unset=True, exclude_none=True)
-        own = data["devices"][idx].setdefault("points", [])
-        replaced = []
-        for c in cols:
-            spec = {"type": "replay", "file": file, "column": c, "loop": loop}
-            if expanded[c].behavior:
-                replaced.append({"point": c, "previous_behavior": expanded[c].behavior})
-            pt = next((p for p in own if p.get("name") == c), None)
-            if pt is None:
-                own.append({"name": c, "behavior": spec})  # override of a template point
-            else:
-                pt["behavior"] = spec
-        out = {"ok": True, "device": name, "file": file, "loop": loop, "points": cols, "replaced": replaced}
-        if body.get("dry_run"):
-            return {**out, "dry_run": True}
-        try:
-            cfg = SimConfig.model_validate(data)
-        except (TypeError, ValueError) as e:
-            raise bad(400, e) from None
-        try:
-            await engine.reload(cfg)
-        except Exception as e:  # noqa: BLE001 - the old config keeps running
-            raise bad(400, e) from None
-        engine.log_event("config", f"device {name}: replay of {file} attached to {len(cols)} points")
-        return out
+        # config read-modify-reload under the common edit lock (sme-sim-common#42)
+        async with engine.config_lock:
+            job = jobs.job
+            if not job or job["kind"] != "record" or job["state"] == "running" or not job.get("result"):
+                raise bad(409, "no finished record job to apply")
+            res, src = job["result"], job["plan"].get("source") or {}
+            name = body.get("device") or src.get("device")
+            if not name:
+                what = f"template {src['template']!r}" if src.get("template") else "a point list"
+                raise bad(400, f"device: required (the recording was made from {what}, not from a configured device)")
+            loop = body.get("loop", True)
+            if not isinstance(loop, bool):
+                raise bad(400, "loop: true or false")
+            idx = next((i for i, d in enumerate(engine.config.devices) if d.name == name), None)
+            if idx is None:
+                raise bad(400, f"device {name!r} not found")
+            cols = list(res.get("columns") or [])
+            if res.get("missing_first"):
+                raise bad(400, f"the first row of {Path(res['path']).name} has empty cells for {res['missing_first']}: "
+                               "replay cannot start a column without a value (and rejects the whole file), so no "
+                               "replay was attached - fill those cells or delete that row first")
+            path = Path(res["path"])
+            try:
+                ReplayTable(path)
+            except ValueError as e:
+                raise bad(400, f"the recorded CSV cannot be replayed: {e}") from None
+            expanded = {p.name: p for p in tpl.expand_device(engine.config.devices[idx])}
+            missing = [c for c in cols if c not in expanded]
+            if missing:
+                raise bad(400, f"device {name!r} has no points {missing} (recorded columns)")
+            base = Path(engine.base_dir or Path.cwd())
+            try:
+                file = path.resolve().relative_to(base.resolve()).as_posix()
+            except ValueError:
+                file = str(path)
+            data = engine.config.model_dump(mode="json", exclude_unset=True, exclude_none=True)
+            own = data["devices"][idx].setdefault("points", [])
+            replaced = []
+            for c in cols:
+                spec = {"type": "replay", "file": file, "column": c, "loop": loop}
+                if expanded[c].behavior:
+                    replaced.append({"point": c, "previous_behavior": expanded[c].behavior})
+                pt = next((p for p in own if p.get("name") == c), None)
+                if pt is None:
+                    own.append({"name": c, "behavior": spec})  # override of a template point
+                else:
+                    pt["behavior"] = spec
+            out = {"ok": True, "device": name, "file": file, "loop": loop, "points": cols, "replaced": replaced}
+            if body.get("dry_run"):
+                return {**out, "dry_run": True}
+            try:
+                cfg = SimConfig.model_validate(data)
+            except (TypeError, ValueError) as e:
+                raise bad(400, e) from None
+            try:
+                await engine.reload(cfg)
+            except Exception as e:  # noqa: BLE001 - the old config keeps running
+                raise bad(400, e) from None
+            engine.log_event("config", f"device {name}: replay of {file} attached to {len(cols)} points")
+            return out
 
 
 # ---- scenario snapshots, CSV point table (issue #21)
@@ -609,8 +627,10 @@ def behavior_targets(engine: Engine, key: Any) -> List[Any]:
     sunspec_sf points are listed as not editable, so ``PUT .../behavior`` answers 409 with the reason (points the
     device does not have stay 404)."""
     dev = engine.devices.get(key)
+    if dev is None:
+        raise KeyError(f"device {key!r} not found")  # common answers 404 (sme-sim-common#45)
     out: List[Any] = []
-    for name, p in (dev.by_name.items() if dev is not None else ()):
+    for name, p in dev.by_name.items():
         kinds = behavior_kinds(p.datatype)
         if kinds is None:
             out.append(name)

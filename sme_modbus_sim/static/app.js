@@ -79,11 +79,35 @@ async function api(method, url, body, raw) {
   const ct = r.headers.get("content-type") || "";
   const data = ct.includes("json") ? await r.json() : await r.text();
   if (!r.ok) {
-    const err = new Error(typeof data === "string" ? data : (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail ?? data)));
+    const err = new Error(errorText(data));
     err.status = r.status;
+    // structured errors ({sheet, message, path?, line?}): top level (config PUT) or inside a dict detail
+    err.details = (data && typeof data === "object" && (data.error_details || data.detail?.error_details)) || [];
     throw err;
   }
   return data;
+}
+
+// Readable text of an error body (issue #47): a string detail as is; a dict detail ({message, errors, ...},
+// e.g. an atomic POST /api/write) as its message plus the error entries; a list detail (FastAPI 422) as the
+// "loc: msg" of each item.
+function errorText(data) {
+  if (typeof data === "string") return data;
+  const d = data?.detail ?? data;
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) {
+    return d.map((x) => {
+      if (!x || typeof x !== "object" || !x.msg) return typeof x === "string" ? x : JSON.stringify(x);
+      const loc = Array.isArray(x.loc) ? x.loc.filter((l) => l !== "body").join(".") : "";
+      return loc ? `${loc}: ${x.msg}` : x.msg;
+    }).join("; ");
+  }
+  if (d && typeof d === "object") {
+    const msg = typeof d.message === "string" ? d.message : (typeof data.error === "string" ? data.error : "");
+    const errs = Array.isArray(d.errors) ? d.errors.map(String) : [];
+    if (msg || errs.length) return errs.length ? `${msg}${msg ? ": " : ""}${errs.join("; ")}` : msg;
+  }
+  return typeof data?.error === "string" ? data.error : JSON.stringify(d);
 }
 
 function toast(msg, kind = "error") {
@@ -349,9 +373,13 @@ function rowHtml(p) {
 }
 
 // ---- behavior cell: opens the shell behavior editor (sme-sim-common 1.4 F) on numeric and bit / bool points;
-// string / enum / sunspec_sf points keep a read-only cell (the server refuses them too)
+// string / enum / sunspec_sf points keep a read-only cell (the server refuses them too) with a localized tooltip
+// saying why (issue #47; the API reason of GET .../behavior-targets stays English)
 function behHtml(p) {
-  if (!S.behEditable || !p.behavior_edit) return `<td class="mono muted beh">${esc(p.behavior || "")}</td>`;
+  if (!S.behEditable) return `<td class="mono muted beh">${esc(p.behavior || "")}</td>`;
+  if (!p.behavior_edit) {
+    return `<td class="mono muted beh ro" title="${esc(t("beh.readonly", { datatype: p.datatype }))}">${esc(p.behavior || "")}</td>`;
+  }
   const tip = t(p.behavior_edit === "bit" ? "beh.edit.bit" : "beh.edit");
   return `<td class="mono beh edit" title="${esc(tip)}">${p.behavior ? `<span class="behname">${esc(p.behavior)}</span>` : `<span class="behadd">${esc(t("beh.add"))}</span>`}</td>`;
 }
@@ -818,7 +846,7 @@ $("yamlApply").onclick = async (ev) => {
     } else await applyConfig($("yamlText").value);
     $("dlgYaml").close();
   }
-  catch (e) { $("yamlErr").textContent = e.message; }
+  catch (e) { showYamlError(e); }
 };
 $("yamlSave").onclick = async () => {
   try {
@@ -826,8 +854,42 @@ $("yamlSave").onclick = async () => {
     if (txt !== S.cfgApplied) await applyConfig(txt);   // save what is shown, so apply it first
     await saveConfig();
     $("dlgYaml").close();
-  } catch (e) { $("yamlErr").textContent = e.message; }
+  } catch (e) { showYamlError(e); }
 };
+
+// ---- YAML dialog errors (issue #47): error_details items with a line become links that select that line in
+// the editor, and the first one is selected right away; errors without a line stay plain text
+function showYamlError(e) {
+  const box = $("yamlErr");
+  const located = (e.details || []).filter((d) => Number.isInteger(d.line) && d.line > 0);
+  if (!located.length) { box.textContent = e.message; return; }
+  const rows = (e.details || []).map((d) => {
+    const text = `${d.path ? `${d.path}: ` : ""}${d.message || ""}`;
+    if (!(Number.isInteger(d.line) && d.line > 0)) return `<li>${esc(text)}</li>`;
+    return `<li><a href="#" class="errline" data-line="${d.line}" title="${esc(t("cfg.err.jump.title"))}">${
+      esc(t("cfg.err.line", { n: d.line }))}</a> ${esc(text)}</li>`;
+  });
+  box.innerHTML = `<ul class="yamlerrs">${rows.join("")}</ul>`;
+  jumpToLine($("yamlText"), located[0].line);
+}
+
+function jumpToLine(ta, line) {
+  const lines = ta.value.split("\n");
+  const n = Math.min(Math.max(line, 1), lines.length);
+  let start = 0;
+  for (let i = 0; i < n - 1; i++) start += lines[i].length + 1;
+  ta.focus();
+  ta.setSelectionRange(start, start + lines[n - 1].length);
+  const lh = parseFloat(getComputedStyle(ta).lineHeight) || 16;
+  ta.scrollTop = Math.max(0, (n - 1) * lh - ta.clientHeight / 3);
+}
+
+$("yamlErr").addEventListener("click", (ev) => {
+  const a = ev.target.closest("a.errline");
+  if (!a) return;
+  ev.preventDefault();
+  jumpToLine($("yamlText"), Number(a.dataset.line));
+});
 
 // ------------------------------------------------------------------ Excel point table / user templates
 

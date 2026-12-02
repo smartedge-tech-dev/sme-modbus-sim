@@ -96,7 +96,8 @@ def hints(err: Dict[str, Any], loc: Sequence[Any], msg: str) -> Optional[str]:
     if "unit_id" in msg and "used by both" in msg:
         return "devices on the same listener need different unit_id values (1..247)"
     if "unknown template" in msg:
-        return "'templates' lists the built-in and user templates (user templates need --templates-dir)"
+        return ("'templates' lists the known templates; user templates are loaded from --templates-dir, "
+                "$SME_MODBUS_SIM_TEMPLATES and ~/.sme-modbus-sim/templates")
     if msg.startswith("duplicate device name"):
         return "device names must be unique"
     if msg.startswith("duplicate listener id"):
@@ -118,13 +119,29 @@ def _dup_point_names(raw: Dict[str, Any]) -> Optional[str]:
     return f"device {raw.get('name')!r}: duplicate point names {dup}" if dup else None
 
 
+def _stand_in(raw: Dict[str, Any]) -> Any:
+    """A device that failed validation, reduced to what the name / unit_id checks need (``unit_id`` ``None``
+    when invalid; no template or points, so nothing else is checked on it). ``None`` without a usable name."""
+    from .config import DeviceConfig
+
+    name, unit, lis = raw.get("name"), raw.get("unit_id"), raw.get("listeners")
+    if not isinstance(name, str) or not name:
+        return None
+    if isinstance(unit, bool) or not isinstance(unit, int) or not 1 <= unit <= 247:
+        unit = None
+    if not (lis is None or (isinstance(lis, list) and all(isinstance(x, str) for x in lis))):
+        lis = []  # unusable listener list: no unit_id / reference checks
+    return DeviceConfig.model_construct(name=name, unit_id=unit, listeners=lis)
+
+
 def partial_problems(data: Any) -> List[str]:
     """Cross-item problems of a configuration that did not validate, found on the parts that do.
 
     Each listener / device is validated on its own; :func:`sme_modbus_sim.config.config_problems` runs on the
     valid ones (template resolution, address layout, duplicate names, unit_id / endpoint clashes, listener
     references). For a device that fails validation, only checks that cannot be wrong on partial data run:
-    its template name and duplicate point names. Never raises: malformed input yields fewer problems.
+    its template name, duplicate point names, and (from the raw ``name`` / ``unit_id`` / ``listeners``, issue #45)
+    duplicate device names and unit_id clashes. Never raises: malformed input yields fewer problems.
     """
     from .config import DeviceConfig, ListenerConfig, SimConfig, config_problems
     from .templates import get_template, registry
@@ -151,6 +168,9 @@ def partial_problems(data: Any) -> List[str]:
                 complete = False
             if not isinstance(raw, dict):
                 continue
+            stand_in = _stand_in(raw)
+            if stand_in is not None:
+                devices.append(stand_in)
             name, tpl = raw.get("name"), raw.get("template")
             if isinstance(name, str) and name and isinstance(tpl, str) and tpl and get_template(tpl) is None:
                 out.append(f"{name}: unknown template {tpl!r} (known: {', '.join(registry.names())})")
@@ -177,7 +197,8 @@ def _model() -> type:
 
 
 def locate_errors(exc: BaseException, text: Optional[str] = None) -> List[LocatedError]:
-    """Common's ``locate_errors`` with the Modbus root model and hooks."""
+    """Common's ``locate_errors`` with the Modbus root model and hooks (common sorts by line and drops a repeated
+    ``<device>: `` prefix, sme-sim-common#39)."""
     return _common.locate_errors(exc, text, model=_model(), **CONFIG_ERRORS)
 
 

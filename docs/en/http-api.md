@@ -15,6 +15,7 @@ The web UI uses this API; you can script against it too. All routes are served o
 | GET | `/api/trace` | Recent Modbus requests / responses; query `limit`, `unit`, `fc`, `listener`, `point` |
 | GET | `/api/stats` | Request counters |
 | GET | `/readyz` | Readiness: 200 when every listener is running, else 503 (see [Automation and CI](automation.md)) |
+| GET | `/healthz` | Liveness: the web server answers; never needs the token |
 | GET | `/api/version` | Simulator version |
 | WS | `/ws` | Live stream of value changes, trace entries and events |
 
@@ -22,6 +23,14 @@ The web UI uses this API; you can script against it too. All routes are served o
 curl -X POST http://127.0.0.1:8081/api/devices/PCS-1/points/p_setpoint/write \
      -H "Content-Type: application/json" -d '{"value": 20}'
 ```
+
+The body must be a JSON object with `value`. A malformed body (invalid JSON, not an object, no `value`) answers
+`400` with `{"detail", "error"}`. Values are checked strictly: `bit` / `bool` take `true` / `false`, `0` / `1` or
+the strings `1` / `true` / `on` / `yes` and `0` / `false` / `off` / `no`; `string` takes a string or a number (stored
+as text), not an object, array or `null`; `enum` takes an integer within the datatype range or one of its labels,
+not a fraction. A value outside `min` / `max` or the datatype range is also `400`. `POST /api/write` applies the
+same checks per entry (see [Bulk write](#bulk-write-and-scenarios)); a `writes` that is not a list of objects or an
+`atomic` that is not a boolean answers `400` as well.
 
 
 ## Trace records
@@ -132,7 +141,7 @@ Changes are pushed on `/ws` as `{"type": "faults", "rules": [...]}`. See [Fault 
 Every change is validated and applied with the same reload as `PUT /api/config`; the running configuration is
 updated in place (only the keys that were set are written; comments and layout of unchanged parts are kept) and
 `POST /api/config/save` writes it to the file. Errors: `404` unknown device, `409` name already used,
-`400` validation error (the message lists each pydantic error as `field: message`). See [Device management](device-management.md).
+`400` validation error with the reason (`PUT /api/devices/{name}/config` locates each error like `PUT /api/config`: `line N: path: message`, plus `errors` and `error_details` with `path` / `line`). See [Device management](device-management.md).
 
 ## Statistics push
 
@@ -169,14 +178,15 @@ The token protects only the web UI / HTTP API port, not the Modbus listeners. Do
   before the import (with its comments); point values are not restored (`"runtime_restored": false`). 404 = unknown
   or expired token, 409 = the config changed after the import.
 - A failed import answers 400 with `errors: [str]` plus `error_details: [{sheet, row?, column?, message, path?}]`
-  (CSV errors use sheet `CSV` and the file line as `row`); warnings come with `warning_details`.
+  (CSV errors use sheet `CSV`; `row` is the physical file line where the record starts, so a quoted cell spanning several lines does not shift the rows after it); warnings come with `warning_details`.
 
 ## Behavior editor
 
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/behaviors` | Behavior types and their parameters (`{"types": [...], "editable": true}`) |
+| `GET` | `/api/devices/{device}/behavior-targets` | Points of the device that take a behavior, with the behavior types each accepts (shapes below) |
 | `PUT` | `/api/devices/{device}/points/{point}/behavior` | Set a point's behavior: `{"behavior": {...}}`, `{"behavior": null}` (remove) or `{"yaml": "type: sine
 ..."}` |
 
-The spec is checked against the parameter schema, then against the point datatype (numeric: every type; `bool` / `bit`: `pulse`, `expr`, `follow`; `string` / `enum` / `sunspec_sf`: refused). A type the point does not take answers 400 naming the allowed types; a `string` / `enum` / `sunspec_sf` point answers 409 with the reason in `detail`; an unknown device or point 404. `GET /api/devices/{device}/behavior-targets` lists the points that take a behavior (`points`) and, per point, `targets: [{point, editable, behavior_kinds?, reason?}]`. The change is applied like a device edit (running configuration + reload, unsaved-changes marker on; **File > Save** writes the file). On a template device it is stored as a point override on that device (`"override": true` in the answer). Each point in the snapshot carries `behavior_spec` (the full spec) and `behavior_edit` (`"all"`, `"bit"` or `null`).
+The spec is checked against the parameter schema, then against the point datatype (numeric: every type; `bool` / `bit`: `pulse`, `expr`, `follow`; `string` / `enum` / `sunspec_sf`: refused). A type the point does not take answers 400 naming the allowed types; a `string` / `enum` / `sunspec_sf` point answers 409 with the reason in `detail`; an unknown device or point 404. `GET /api/devices/{device}/behavior-targets` lists the points that take a behavior (`points`) and, per point, `targets`, one item per point in one of three shapes: a plain point-name string (`"p_setpoint"`) is a numeric point and accepts every behavior type; `{point, behavior_kinds}` is a `bit` / `bool` point and accepts only the listed types; `{point, editable: false, reason}` is a `string` / `enum` / `sunspec_sf` point that takes no behavior (`PUT .../behavior` answers 409 with that reason). The change is applied like a device edit (running configuration + reload, unsaved-changes marker on; **File > Save** writes the file). On a template device it is stored as a point override on that device (`"override": true` in the answer). Each point in the snapshot carries `behavior_spec` (the full spec) and `behavior_edit` (`"all"`, `"bit"` or `null`).

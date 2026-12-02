@@ -158,8 +158,12 @@ class PointRuntime:
                 if s in ("0", "false", "off", "no"):
                     return False
                 raise ValueError(f"not a boolean: {v!r}")
+            if strict and not (isinstance(v, bool) or (_is_integral(v) and v in (0, 1))):
+                raise ValueError(f"not a boolean: {v!r}")
             return bool(v)
         if dt == "string":
+            if strict and (v is None or isinstance(v, (dict, list))):
+                raise ValueError(f"not a string: {v!r}")
             s = "" if v is None else str(v)
             if len(s.encode("ascii", errors="replace")) > 2 * self.n:
                 if strict:
@@ -169,8 +173,14 @@ class PointRuntime:
         if v is None and self.nullable:
             return None  # "not implemented"
         v = self._coerce_label(v)
+        if strict and isinstance(v, (dict, list)):
+            raise ValueError(f"invalid value for {dt}: {v!r}")
         if isinstance(v, str):
             v = float(v)
+        if strict and dt == "enum":
+            if not _is_integral(v):
+                raise ValueError(f"enum value must be an integer or a label: {v!r}")
+            v = int(v)
         exact = self._exact(v)
         v = int(v) if exact else float(v)
         if not exact and not math.isfinite(v):
@@ -425,6 +435,15 @@ class ListenerStats:
                 "requests": dict(self.requests), "exceptions": dict(self.exceptions)}
 
 
+def _is_integral(v: Any) -> bool:
+    """A JSON number with an integer value (``bool`` excluded); ``1.0`` counts, ``1.5`` / ``inf`` / NaN do not."""
+    if isinstance(v, bool):
+        return False
+    if isinstance(v, int):
+        return True
+    return isinstance(v, float) and math.isfinite(v) and v.is_integer()
+
+
 def _write_reason(p: "PointRuntime", value: Any, e: Exception) -> str:
     """User-facing reason for a rejected engine-side write: the checks of ``normalize`` already say what is
     wrong (range, boolean, string length); Python's own conversion errors become ``invalid value for <type>``."""
@@ -493,6 +512,13 @@ class Engine(BaseEngine):
     # not spelled out - which also keeps a template point override to the keys it sets, e.g. no scale 1.0 over
     # the template's 0.1). List items are matched by these keys.
     yaml_identity_keys = {"listeners": "id", "devices": "name", "devices[].points": "name"}
+
+    @staticmethod
+    def yaml_normalize(data: Any) -> Any:
+        """Product view used by common to decide what changed (sme-sim-common#52): coerced values (``"1"`` vs
+        ``1``) and spelled-out defaults do not count as a change, so e.g. undoing a device delete after another
+        edit restores the device as written."""
+        return SimConfig.model_validate(data).model_dump(mode="json", exclude_defaults=True)
 
     def _listener_addr(self, lc) -> Tuple[str, int]:
         o = self.listener_overrides.get(lc.id, {})

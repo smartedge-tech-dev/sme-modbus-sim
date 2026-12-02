@@ -206,7 +206,7 @@ def test_csv_text_cells_and_modicon():
             "E,coil,0,c,,,TRUE\r\n")
     cfg, warns = import_csv(text.encode("utf-8"), base)
     assert cfg is not None, warns
-    assert warns == []
+    assert len(warns) == 1 and warns[0].startswith("CSV: missing column(s) description, bit,")  # issue #46
     pts = {(d.name, p.name): p for d in cfg.devices for p in d.points}
     assert set(pts) == {("D", "h"), ("D", "big"), ("D", "s"), ("E", "c")}  # listed devices: replaced
     assert (pts[("D", "h")].table, pts[("D", "h")].address) == ("holding", 10)
@@ -247,7 +247,8 @@ def test_csv_devices_without_rows_keep_their_points():
     only_e = b"device,table,address,name,value\nE,holding,0,x,5\nE,holding,1,y,6\n"
     cfg, warns = import_csv(only_e, base)
     assert cfg is not None, warns
-    assert warns == ["device(s) not in the CSV, points kept unchanged: D"]
+    assert warns[0].startswith("CSV: missing column(s) ") and len(warns) == 2  # issue #46: no longer silent
+    assert warns[1] == "device(s) not in the CSV, points kept unchanged: D"
     assert cfg.devices[0].model_dump() == base.devices[0].model_dump()  # D untouched
     assert [(p.name, p.value) for p in cfg.devices[1].points] == [("x", 5), ("y", 6)]  # E replaced
 
@@ -255,7 +256,8 @@ def test_csv_devices_without_rows_keep_their_points():
 def test_csv_route_warns_about_kept_devices(client):
     up = client.post("/api/config/import", files={"file": ("e.csv", io.BytesIO(b"device,table,address,name\nE,holding,3,z\n"),
                                                            "text/csv")})
-    assert up.status_code == 200 and up.json()["warnings"] == ["device(s) not in the CSV, points kept unchanged: D"]
+    assert up.status_code == 200 and up.json()["warnings"][-1] == "device(s) not in the CSV, points kept unchanged: D"
+    assert {w["sheet"] for w in up.json()["warning_details"]} == {"CSV"}  # issue #46
     assert "sp" in client.engine.devices["D"].by_name and set(client.engine.devices["E"].by_name) == {"z"}
 
 
@@ -277,3 +279,50 @@ def test_csv_errors_sorted_by_row():
     assert cfg is None
     rows = [int(e.split()[2].rstrip(",:")) for e in errs]
     assert rows == sorted(rows) and len(rows) >= 3, errs
+
+
+def _post_csv(client, text: str):
+    return client.post("/api/config/import", files={"file": ("p.csv", io.BytesIO(text.encode()), "text/csv")})
+
+
+def test_csv_missing_columns_are_named_in_warnings(client):
+    """Issue #46: a column missing from the CSV is no longer dropped silently."""
+    up = _post_csv(client, "device,table,name\nD,holding,sp\n")
+    assert up.status_code == 200, up.json()
+    body = up.json()
+    assert body["warnings"][0].startswith("CSV: missing column(s) address, description,")
+    assert "scale" in body["warnings"][0] and "datatype" in body["warnings"][0]
+    assert {w["sheet"] for w in body["warning_details"]} == {"CSV"}
+
+
+def test_csv_behavior_error_has_row_and_column(client):
+    up = _post_csv(client, 'device,table,address,name,behavior\nD,holding,0,sp,"{type: nope}"\n')
+    assert up.status_code == 400
+    det = up.json()["detail"]["error_details"]
+    assert any(d["sheet"] == "CSV" and d["row"] == 2 and d["column"] == "behavior" for d in det), det
+
+
+def test_csv_overlap_points_at_the_later_row(client):
+    up = _post_csv(client, "device,table,address,name\nD,holding,0,sp\nD,holding,0,ro\n")
+    assert up.status_code == 400
+    errs = up.json()["detail"]["errors"]
+    assert any(e.startswith("CSV row 3: ") and "overlaps" in e and "(also row 2)" in e for e in errs), errs
+
+
+def test_csv_row_is_the_physical_line(client):
+    text = ('device,table,address,name,description,datatype\n'
+            'D,holding,0,sp,"multi\nline",int16\n'
+            'D,holding,1,q,,nope\n')
+    up = _post_csv(client, text)
+    assert up.status_code == 400
+    errs = up.json()["detail"]["errors"]
+    assert any(e.startswith("CSV row 4, column 'datatype'") for e in errs), errs
+
+
+@pytest.mark.parametrize("text", ["", "\ufeff", "device,table,address,name\n", "device,name\n\n# note\n"])
+def test_csv_empty_or_header_only_is_refused(client, text):
+    up = _post_csv(client, text)
+    assert up.status_code == 400
+    det = up.json()["detail"]
+    assert any("no point rows" in e for e in det["errors"]), det
+    assert {d["sheet"] for d in det["error_details"]} == {"CSV"}

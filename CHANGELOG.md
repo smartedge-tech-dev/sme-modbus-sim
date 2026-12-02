@@ -6,6 +6,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-02
+
+### Changed
+
+- sme-sim-common 2.0.0: the dependency is now pinned, `sme-sim-common[xlsx]==2.0.0` (was `>=1.5.1,<2`), so a new common release never changes an installed simulator. Through common 2.0.0: `POST /api/simulation` checks its field types; a YAML key written twice is a 400 with its line; an empty `PUT /api/config` is a 400 and keeps the config; behavior edits reject unknown parameters (with a did-you-mean), non-finite values, `period <= 0` and `min > max`; config errors are sorted by line.
+- Point write API (#44): `POST /api/devices/{device}/points/{point}/write` and `POST /api/write` answer 400 `{"detail", "error"}` for malformed bodies (invalid JSON, not an object, missing `value`, bad `writes` / `atomic`). `bit` / `bool` points accept only `true` / `false`, `0` / `1` and `on` / `off` / `yes` / `no`-style strings; `string` points reject objects, arrays and `null`; `enum` points reject non-integers. Writes from behaviors are unchanged.
+- Config validation (#45): an initial `value` outside `min` / `max` or outside the datatype range (after `scale` / `offset`) is an error, blamed on the `value` column on CSV / Excel import. Devices that fail validation still take part in the duplicate-name and `unit_id` checks. Listener host:port / serial port clashes are reported once per clash with the listener's line. The unknown-template hint lists `--templates-dir`, `$SME_MODBUS_SIM_TEMPLATES` and `~/.sme-modbus-sim/templates`. `run` prints `PATH: invalid, N error(s)` like `validate`.
+- CSV / Excel import (#46): missing CSV columns are listed in a warning instead of being ignored silently; behavior errors are reported on their row and the `behavior` column; overlap and duplicate-bit errors point at the later row and name the other one (`also row N`); CSV row numbers are physical lines (multi-line cells); an empty or header-only CSV is a 400; the Excel help row is skipped even when its first cell was cleared or rewritten.
+- Web UI (#47): read-only behavior cells (`string` / `enum` / `sunspec_sf`) explain why on hover; YAML editor errors with a line are links that select and scroll to that line; error details that are objects or lists are shown as text instead of raw JSON.
+- `--templates-dir` pointing at a missing directory or a file prints a warning (#48).
+- Undo of a device delete after another edit restores the device as written (comments, quoting, spelled-out defaults) (sme-sim-common#52).
+- Docs and packaging (#49): pip / pipx install instructions, `requirements-dev.txt` in the development guide, `pip install -e .[dev]` includes `pysunspec2`, absolute LICENSE link for PyPI, the `behavior-targets` response shapes, CSV row numbering.
+- README and docs brought up to date with the 0.4-0.6 UI and API (feature list, CLI options, undo / unsaved marker / YAML error links, strict write validation, building the docs), and all screenshots regenerated from the current UI.
+- Release process (#50): the light CI matrix applies only to PRs into `release/*`; a release tag must equal `__version__` and be on `main`; the PyPI upload runs automatically after the Windows exe and Docker images of the tag are built.
+
 ## [0.5.0] - 2026-12-02
 
 ### Changed

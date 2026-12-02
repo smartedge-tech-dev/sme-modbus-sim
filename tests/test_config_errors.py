@@ -119,7 +119,7 @@ def test_cli_validate_and_run_print_located_lines(tmp_path, capsys):
     assert f"{p}: invalid, 1 error(s)\n{p}:7: devices[PCS-1].points[a].type:" in err
     assert main(["-c", str(p)]) == 2
     err = capsys.readouterr().err
-    assert f"config error: {p}: 1 error(s)\n{p}:7: devices[PCS-1].points[a].type:" in err
+    assert f"{p}: invalid, 1 error(s)\n{p}:7: devices[PCS-1].points[a].type:" in err
 
 
 def test_no_protected_namespace_warning():

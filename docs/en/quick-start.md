@@ -43,6 +43,17 @@ Masters: `modpoll -m rtu -b 19200 -d 8 -p even -a 1 -0 -r 0 -c 4 -t 4 COM6` (the
 
 One Windows PC: Windows has no built-in virtual COM port pair. Create one with [SerialLoom](https://github.com/RahulP5/SerialLoom) (free, MIT), or wire two USB-RS485 adapters to each other, or test RTU framing over TCP with an `rtu_over_tcp` listener; see [Serial testing on Windows](windows-serial.md) for the comparison, steps and pitfalls. On Linux, macOS and WSL2, `port: pty` creates the pair itself.
 
+## pip / pipx
+
+Released versions are on [PyPI](https://pypi.org/project/sme-modbus-sim/). Install the command with [pipx](https://pipx.pypa.io/) (its own isolated environment) or with `pip` into a virtual environment:
+
+```bash
+pipx install sme-modbus-sim      # or, inside a venv: pip install sme-modbus-sim
+sme-modbus-sim                   # = sme-modbus-sim run
+```
+
+The first run creates `~/.sme-modbus-sim/config.yaml` from the bundled demo; `pipx upgrade sme-modbus-sim` (or `pip install -U sme-modbus-sim`) updates it.
+
 ## From source
 
 ```bash
@@ -60,9 +71,18 @@ Python 3.11 or newer. Options:
 | `--host 0.0.0.0` | Web UI bind address (default localhost only) |
 | `--http-port 8081` | Web UI port |
 | `--no-browser` | Do not open the browser |
+| `--browser` | Open the browser (default) |
+| `--templates-dir DIR` | User template directory (default `$SME_MODBUS_SIM_TEMPLATES` or `~/.sme-modbus-sim/templates`); a path that is not a directory prints a warning and loads no user templates |
+| `--token TOKEN` | Require this token for the web UI / HTTP API (default `$SME_SIM_TOKEN`; off when unset) |
+| `--seed N` | Seed the random behaviors and fault rules for repeatable runs (overrides `simulation.seed`) |
+| `-v, --verbose` / `--version` | Debug logging / print the version |
 | `validate [-c] CONFIG` | Check a config file, including behavior expressions, and exit (0 = valid, 2 = error) |
 | `templates` | List the device templates |
+| `scan ...` | Read-only scan of a real device into a user template (see [Scan and record a real device](#scan-and-record-a-real-device)) |
+| `record ...` | Read-only polling of a real device into a replay CSV |
 | `init [PATH] [--preset minimal\|serial\|demo] [--force]` | Write a commented starter config (default `./sme-modbus-sim.yaml`; an existing file is only replaced with `--force`) |
+
+`sme-modbus-sim SUBCOMMAND --help` lists the options of each subcommand.
 
 On start the simulator prints its Modbus listeners (address or serial device, unit id = device) and one
 copyable `modpoll` command per listener, with `0.0.0.0` shown as `127.0.0.1`. When a listener port or the web UI

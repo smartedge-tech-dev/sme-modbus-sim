@@ -65,3 +65,15 @@ def test_used_keys_defined():
     common = _en_keys(*sorted(COMMON_STATIC.rglob("*.js")))
     missing = sorted(k for k in used if k not in (common if k.startswith(RESERVED) else product))
     assert not missing, f"missing {missing}"
+
+
+def test_issue47_error_rendering_hooks():
+    """Issue #47: dict / list ``detail`` bodies go through errorText (no raw JSON toast), the YAML dialog uses
+    ``error_details[].line``, and read-only behavior cells carry the localized ``beh.readonly`` tooltip."""
+    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    assert "JSON.stringify(data.detail ?? data)" not in js
+    assert "new Error(errorText(data))" in js
+    assert "error_details" in js and "jumpToLine(" in js and "showYamlError(e)" in js
+    assert 't("beh.readonly"' in js
+    keys = _en_keys(STATIC / "i18n" / "en.js")
+    assert {"beh.readonly", "cfg.err.line", "cfg.err.jump.title"} <= keys

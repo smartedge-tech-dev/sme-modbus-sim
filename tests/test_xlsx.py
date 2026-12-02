@@ -152,7 +152,7 @@ def test_import_cross_row_errors_mapped():
     text = "\n".join(errs)
     assert "Points row 4: M/b: holding 1..1 overlaps 'a'" in text
     assert "Devices row 4, column 'unit_id'" in text
-    assert "Devices row 5: T: unknown template 'nope'" in text
+    assert "Devices row 5: unknown template 'nope'" in text
 
     data = _wb([{"name": "M", "unit_id": 1, "listeners": "tcp9"}], [])
     cfg, errs = import_xlsx(data)
@@ -178,3 +178,50 @@ def test_export_overlong_cell_is_a_warning():
     assert len(warnings) == 1 and "Points row 3, column 'description'" in warnings[0]
     back, errs = import_xlsx(data, cfg)
     assert back is not None and back.devices[0].points[0].description is None, errs
+
+
+def test_import_behavior_error_names_row_and_column():
+    """Issue #46: a bad behavior is reported on its row / column at import, not only when applied."""
+    data = _wb([{"name": "M", "unit_id": 1}],
+               [{"device": "M", "name": "a", "table": "holding", "address": 0},
+                {"device": "M", "name": "b", "table": "holding", "address": 1, "behavior": "{type: nope}"}])
+    cfg, errs = import_xlsx(data)
+    assert cfg is None
+    assert len(errs) == 1 and errs[0].startswith("Points row 4, column 'behavior': unknown behavior type: 'nope'")
+
+
+def test_import_out_of_range_value_names_value_column():
+    """An initial value outside the datatype range / min..max is blamed on the ``value`` column (issue #45)."""
+    from sme_modbus_sim.csvtable import import_csv
+
+    data = _wb([{"name": "M", "unit_id": 1}],
+               [{"device": "M", "name": "a", "table": "holding", "address": 0, "datatype": "uint16", "value": 70000},
+                {"device": "M", "name": "b", "table": "holding", "address": 1, "max": 5, "value": 9},
+                {"device": "M", "name": "c", "table": "holding", "address": 2, "datatype": "bool"}])
+    cfg, errs = import_xlsx(data)
+    assert cfg is None
+    text = "\n".join(errs)
+    assert "Points row 3, column 'value': " in text and "does not fit uint16" in text, text
+    assert "Points row 4, column 'value': " in text, text
+    assert "Points row 5: " in text, text  # not a value problem: stays on the row
+
+    base = parse_text("devices: [{name: M, unit_id: 1, points: [{name: a, table: holding, address: 0}]}]")
+    cfg, errs = import_csv(b"device,name,table,address,datatype,value\nM,a,holding,0,uint16,70000\n", base)
+    assert cfg is None and any(e.startswith("CSV row 2, column 'value': ") for e in errs), errs
+
+
+@pytest.mark.parametrize("first_cell", [None, "edited"])
+def test_import_help_row_with_changed_first_cell_is_skipped(first_cell):
+    """Issue #46 / sme-sim-common#41: the help row (row 2) is still skipped when its first cell is cleared or
+    rewritten, instead of being imported as a device / point."""
+    wb = load_workbook(io.BytesIO(blank_template()))
+    for title in ("Devices", "Points"):
+        wb[title].cell(2, 1).value = first_cell
+    wb["Devices"].append([{"name": "M", "unit_id": 1}.get(c) for c in SHEETS["Devices"]])
+    wb["Points"].append([{"device": "M", "name": "a", "table": "holding", "address": 0}.get(c)
+                         for c in SHEETS["Points"]])
+    buf = io.BytesIO()
+    wb.save(buf)
+    cfg, errs = import_xlsx(buf.getvalue())
+    assert cfg is not None, errs
+    assert [(d.name, [p.name for p in d.points]) for d in cfg.devices] == [("M", ["a"])]
