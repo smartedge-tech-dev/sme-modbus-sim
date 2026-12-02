@@ -99,6 +99,17 @@ docker run --rm --device /dev/ttyUSB0 --group-add dialout -p 8081:8081 \
 
 ### 源码 / pip
 
+正式版本发布在 [PyPI](https://pypi.org/project/sme-modbus-sim/)。可用 [pipx](https://pipx.pypa.io/)（独立的隔离环境）安装命令，或在虚拟环境中用 `pip` 安装：
+
+```bash
+pipx install sme-modbus-sim      # or, inside a venv: pip install sme-modbus-sim
+sme-modbus-sim                   # = sme-modbus-sim run
+```
+
+首次运行会从内置演示配置创建 `~/.sme-modbus-sim/config.yaml`；用 `pipx upgrade sme-modbus-sim`（或 `pip install -U sme-modbus-sim`）升级。
+
+从源码检出运行：
+
 ```bash
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt        # Windows: .venv\Scripts\pip
@@ -182,4 +193,4 @@ SME ModbusSim 由 **smart-edge** —— 南京智届科技有限公司（智届�
 
 ## 许可证
 
-[MIT](LICENSE)
+[MIT](https://github.com/smartedge-tech-dev/sme-modbus-sim/blob/main/LICENSE)

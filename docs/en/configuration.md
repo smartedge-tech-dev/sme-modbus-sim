@@ -246,6 +246,8 @@ it cannot be determined (e.g. a point that only comes from a template). Errors a
 error does not hide an unknown `template:`, address overlaps, duplicate names / `unit_id` or unknown listener
 references elsewhere in the file (these are checked on the parts that are valid).
 
+Errors are sorted by line number, and `run` starts with the same `PATH: invalid, N error(s)` line as `validate`. A listener clash (same host:port, serial port or pty link) is reported once per pair (`listener 't2' and 't1' share the same host:port ...`). An `initial` value outside `min` / `max`, or whose raw value does not fit the datatype after scaling, is an error.
+
 ```text
 site.yaml: invalid, 2 error(s)
 site.yaml:12: devices[PCS-1].points[st].type: Extra inputs are not permitted (hint: a point's data type is 'datatype:' ('type:' is for listeners and behaviors))

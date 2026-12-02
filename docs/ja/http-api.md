@@ -166,14 +166,15 @@ WebSocket はトレースを最大 1 秒に 1 回、1 メッセージ最大 100 
   `POST /api/undo/{TOKEN}`（120 秒以内・1 回限り）でデバイスを元の位置に、またはインポート前の設定（コメント付き）に
   戻します。ポイント値は戻りません（`"runtime_restored": false`）。404 = 不明・期限切れ、409 = インポート後に設定が変更済み。
 - インポート失敗は 400 で `errors: [str]` と `error_details: [{sheet, row?, column?, message, path?}]` を返します
-  （CSV のエラーは sheet が `CSV`、`row` がファイルの行番号）。警告には `warning_details` が付きます。
+  （CSV のエラーは sheet が `CSV`、`row` はそのレコードが始まるファイルの物理行番号。複数行にわたる引用符付きセルがあっても後続の行番号はずれません）。警告には `warning_details` が付きます。
 
 ## 挙動エディタ
 
 | Method | Path | 説明 |
 |---|---|---|
 | `GET` | `/api/behaviors` | 挙動の type とパラメータ（`{"types": [...], "editable": true}`） |
+| `GET` | `/api/devices/{device}/behavior-targets` | デバイスの挙動を設定できる点と、点ごとに受け付ける挙動 type（形は下記） |
 | `PUT` | `/api/devices/{device}/points/{point}/behavior` | 点の挙動を設定：`{"behavior": {...}}`、`{"behavior": null}`（削除）、`{"yaml": "type: sine
 ..."}` |
 
-spec はパラメータスキーマ、次に点の datatype で検査されます（数値型：全 type、`bool` / `bit`：`pulse`・`expr`・`follow`、`string` / `enum` / `sunspec_sf`：拒否）。その点が受け付けない type は 400（許可される type を列挙）、`string` / `enum` / `sunspec_sf` の点は 409 で `detail` に理由、未知のデバイス・点は 404。`GET /api/devices/{device}/behavior-targets` は挙動を設定できる点（`points`）と、点ごとの `targets: [{point, editable, behavior_kinds?, reason?}]` を返します。変更はデバイス編集と同じく実行中の構成に反映されてリロードされ（未保存マーク点灯、ファイルへは **ファイル > 保存**）、テンプレートのデバイスではそのデバイスの点オーバーライドとして保存されます（応答の `"override": true`）。スナップショットの各点には `behavior_spec`（spec 全体）と `behavior_edit`（`"all"`・`"bit"`・`null`）が付きます。
+spec はパラメータスキーマ、次に点の datatype で検査されます（数値型：全 type、`bool` / `bit`：`pulse`・`expr`・`follow`、`string` / `enum` / `sunspec_sf`：拒否）。その点が受け付けない type は 400（許可される type を列挙）、`string` / `enum` / `sunspec_sf` の点は 409 で `detail` に理由、未知のデバイス・点は 404。`GET /api/devices/{device}/behavior-targets` は挙動を設定できる点（`points`）と、点ごとの `targets` を返します。各項目は 3 つの形のいずれかです：点名だけの文字列（`"p_setpoint"`）は数値型の点で、すべての挙動 type を受け付けます。`{point, behavior_kinds}` は `bit` / `bool` の点で、列挙された type のみ受け付けます。`{point, editable: false, reason}` は `string` / `enum` / `sunspec_sf` の点で、挙動を設定できません（`PUT .../behavior` はその理由で 409）。変更はデバイス編集と同じく実行中の構成に反映されてリロードされ（未保存マーク点灯、ファイルへは **ファイル > 保存**）、テンプレートのデバイスではそのデバイスの点オーバーライドとして保存されます（応答の `"override": true`）。スナップショットの各点には `behavior_spec`（spec 全体）と `behavior_edit`（`"all"`・`"bit"`・`null`）が付きます。

@@ -60,7 +60,8 @@ with a `.csv` file) handle the **Points** sheet as one text file that diffs well
 - Export is UTF-8 with BOM (Excel opens it without garbled characters); import accepts UTF-8 with or without BOM.
 - As in Excel, numeric cells are numbers and a leading apostrophe keeps a cell as text: `'40001` is a Modicon
   address (holding 0), while `40001` is the 0-based address 40001; a string value such as `'0123` keeps its zero.
-- Errors name the CSV row (line number) and column, like the Excel import; nothing is applied when there is an error.
+- Errors name the CSV row and column, like the Excel import; nothing is applied when there is an error. The row is the physical file line where the record starts (a quoted cell spanning several lines does not shift later rows). Behavior errors name the row and the `behavior` column; a conflict between two rows (address overlap, bit reuse) names the later row and refers to the other one.
+- A file that is empty or has only the header is refused (HTTP 400). A missing column is not an error: those fields are left unset on every imported point, and a warning lists the missing columns.
 
 ## HTTP API
 

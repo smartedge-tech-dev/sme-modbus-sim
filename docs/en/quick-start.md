@@ -43,6 +43,17 @@ Masters: `modpoll -m rtu -b 19200 -d 8 -p even -a 1 -0 -r 0 -c 4 -t 4 COM6` (the
 
 One Windows PC: Windows has no built-in virtual COM port pair. Create one with [SerialLoom](https://github.com/RahulP5/SerialLoom) (free, MIT), or wire two USB-RS485 adapters to each other, or test RTU framing over TCP with an `rtu_over_tcp` listener; see [Serial testing on Windows](windows-serial.md) for the comparison, steps and pitfalls. On Linux, macOS and WSL2, `port: pty` creates the pair itself.
 
+## pip / pipx
+
+Released versions are on [PyPI](https://pypi.org/project/sme-modbus-sim/). Install the command with [pipx](https://pipx.pypa.io/) (its own isolated environment) or with `pip` into a virtual environment:
+
+```bash
+pipx install sme-modbus-sim      # or, inside a venv: pip install sme-modbus-sim
+sme-modbus-sim                   # = sme-modbus-sim run
+```
+
+The first run creates `~/.sme-modbus-sim/config.yaml` from the bundled demo; `pipx upgrade sme-modbus-sim` (or `pip install -U sme-modbus-sim`) updates it.
+
 ## From source
 
 ```bash

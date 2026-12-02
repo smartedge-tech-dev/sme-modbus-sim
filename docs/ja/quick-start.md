@@ -42,6 +42,17 @@ docker run --rm --device /dev/ttyUSB0 --group-add dialout -p 8081:8081 \
 
 1 台の Windows PC で試す場合: Windows には仮想 COM ポートのペアが標準で用意されていません。[SerialLoom](https://github.com/RahulP5/SerialLoom)（無料、MIT）でペアを作るか、USB-RS485 アダプター 2 本を相互配線するか、`rtu_over_tcp` リスナーで RTU フレームを TCP 越しに試験します。比較・手順・注意点は [Windows でのシリアル試験](windows-serial.md) を参照。Linux、macOS、WSL2 では `port: pty` で ModbusSim 自身がペアを作成します。
 
+## pip / pipx
+
+リリース版は [PyPI](https://pypi.org/project/sme-modbus-sim/) で公開しています。[pipx](https://pipx.pypa.io/)（専用の隔離環境）または仮想環境への `pip` でコマンドをインストールできます。
+
+```bash
+pipx install sme-modbus-sim      # or, inside a venv: pip install sme-modbus-sim
+sme-modbus-sim                   # = sme-modbus-sim run
+```
+
+初回起動時に同梱デモから `~/.sme-modbus-sim/config.yaml` を作成します。更新は `pipx upgrade sme-modbus-sim`（または `pip install -U sme-modbus-sim`）。
+
 ## ソースから実行
 
 ```bash
