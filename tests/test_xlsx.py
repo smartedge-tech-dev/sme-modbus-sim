@@ -188,3 +188,23 @@ def test_import_behavior_error_names_row_and_column():
     cfg, errs = import_xlsx(data)
     assert cfg is None
     assert len(errs) == 1 and errs[0].startswith("Points row 4, column 'behavior': unknown behavior type: 'nope'")
+
+
+def test_import_out_of_range_value_names_value_column():
+    """An initial value outside the datatype range / min..max is blamed on the ``value`` column (issue #45)."""
+    from sme_modbus_sim.csvtable import import_csv
+
+    data = _wb([{"name": "M", "unit_id": 1}],
+               [{"device": "M", "name": "a", "table": "holding", "address": 0, "datatype": "uint16", "value": 70000},
+                {"device": "M", "name": "b", "table": "holding", "address": 1, "max": 5, "value": 9},
+                {"device": "M", "name": "c", "table": "holding", "address": 2, "datatype": "bool"}])
+    cfg, errs = import_xlsx(data)
+    assert cfg is None
+    text = "\n".join(errs)
+    assert "Points row 3, column 'value': " in text and "does not fit uint16" in text, text
+    assert "Points row 4, column 'value': " in text, text
+    assert "Points row 5: " in text, text  # not a value problem: stays on the row
+
+    base = parse_text("devices: [{name: M, unit_id: 1, points: [{name: a, table: holding, address: 0}]}]")
+    cfg, errs = import_csv(b"device,name,table,address,datatype,value\nM,a,holding,0,uint16,70000\n", base)
+    assert cfg is None and any(e.startswith("CSV row 2, column 'value': ") for e in errs), errs

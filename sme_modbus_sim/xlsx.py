@@ -26,11 +26,13 @@ number, so prefix it with an apostrophe (``'40001``) or format the column as tex
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any, Dict, List, Optional, Tuple
 
 from pydantic import ValidationError
 from sme_sim_common.behaviors import validate_behavior
-from sme_sim_common.xlsx import CELL_LIMIT, Sheet, SheetRow, XlsxSchema, pydantic_errors, to_yaml  # noqa: F401
+from sme_sim_common.xlsx import (CELL_LIMIT, RowMessage, Sheet, SheetRow, XlsxSchema, pydantic_errors,  # noqa: F401
+                                  to_yaml)
 
 from .config import MAX_ADDRESS, DeviceConfig, ListenerConfig, PointConfig, SimConfig
 from .templates import expand_device
@@ -153,6 +155,26 @@ def _export_rows(cfg: SimConfig) -> Dict[str, List[Dict[str, Any]]]:
     return rows
 
 
+def _blame_value(e: ValidationError, o: Dict[str, Any], prefix: str) -> List[str]:
+    """Point row errors; a whole-point error that goes away without ``value`` (an initial value out of
+    ``min`` / ``max`` or the datatype range) is put on the ``value`` column (issue #45)."""
+    lines = pydantic_errors(e, prefix, list(POINT_COLUMNS))
+    if "value" not in o or any(err["loc"] for err in e.errors()):
+        return lines
+    try:
+        PointConfig.model_validate({k: v for k, v in o.items() if k != "value"})
+    except ValidationError:
+        return lines
+    out: List[str] = []
+    for line in lines:
+        detail = getattr(line, "detail", None)
+        if detail is None:
+            out.append(line)
+            continue
+        detail = dataclasses.replace(detail, column="value")
+        out.append(RowMessage(detail.text(), detail))
+    return out
+
 def _build(tables: Dict[str, List[SheetRow]], base: Optional[SimConfig], errors: List[str],
            warnings: List[str]) -> Optional[SimConfig]:
     """Rows per sheet -> ``SimConfig``; every error names the sheet, row and (where known) column."""
@@ -220,7 +242,7 @@ def _build(tables: Dict[str, List[SheetRow]], base: Optional[SimConfig], errors:
         try:
             PointConfig.model_validate(o)
         except ValidationError as e:
-            errors.extend(pydantic_errors(e, prefix, list(POINT_COLUMNS)))
+            errors.extend(_blame_value(e, o, prefix))
             continue
         if o.get("behavior") is not None:
             # Checked here (not only when the engine applies the config) so the error names the row (issue #46).
