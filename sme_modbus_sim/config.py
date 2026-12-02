@@ -19,7 +19,7 @@ from sme_sim_common.config import StrictModel, atomic_write_text, dump_yaml, rep
 
 __all__ = [
     "SimulationConfig", "ListenerConfig", "IdentificationConfig", "PointConfig", "DeviceConfig", "SimConfig",
-    "register_count", "check_layout", "check_point_names", "reserved_names", "parse_text", "load_file",
+    "register_count", "check_layout", "config_problems", "check_point_names", "reserved_names", "parse_text", "load_file",
     "dump_yaml", "atomic_write_text", "replace_yaml_block",
 ]
 
@@ -375,45 +375,66 @@ class SimConfig(_Model):
 
     @model_validator(mode="after")
     def _check(self) -> "SimConfig":
-        ids = [l.id for l in self.listeners]
-        dup = sorted({i for i in ids if ids.count(i) > 1})
-        if dup:
-            raise ValueError(f"duplicate listener id: {dup}")
-        eps = [(l.host, l.port, l.type == "udp") for l in self.listeners if l.type not in SERIAL_TYPES]
-        dup_ep = sorted({f"{h}:{p}" + ("/udp" if u else "") for h, p, u in eps if eps.count((h, p, u)) > 1})
-        if dup_ep:
-            raise ValueError(f"listeners share the same host:port: {dup_ep}")
-        ports = [str(l.port) for l in self.listeners if l.type in SERIAL_TYPES and l.port != PTY_PORT]
-        dup_port = sorted({p for p in ports if ports.count(p) > 1})
-        if dup_port:
-            raise ValueError(f"serial listeners share the same port: {dup_port}")
-        links = [l.link for l in self.listeners if l.link]
-        dup_link = sorted({k for k in links if links.count(k) > 1})
-        if dup_link:
-            raise ValueError(f"pty listeners share the same link: {dup_link}")
-        names = [d.name for d in self.devices]
-        dup = sorted({n for n in names if names.count(n) > 1})
-        if dup:
-            raise ValueError(f"duplicate device name: {dup}")
-        seen: Dict[tuple, str] = {}
-        for d in self.devices:
-            for lid in self.device_listeners(d):
-                if lid not in ids:
-                    raise ValueError(f"device {d.name!r}: unknown listener {lid!r} (known: {', '.join(ids)})")
-                key = (lid, d.unit_id)
-                if key in seen:
-                    raise ValueError(f"listener {lid!r}: unit_id {d.unit_id} used by both {seen[key]!r} "
-                                     f"and {d.name!r}")
-                seen[key] = d.name
-        for l in self.listeners:
-            if l.default_unit is not None and (l.id, l.default_unit) not in seen:
-                raise ValueError(f"listener {l.id!r}: default_unit {l.default_unit} is not a device on it")
-        from .templates import expand_device  # lazy: templates imports this module
-
-        reserved = reserved_names()
-        for d in self.devices:  # template / override / address layout errors surface at load time
-            check_point_names(d.name, [p.name for p in expand_device(d)], reserved)
+        problems = config_problems(self.listeners, self.devices)
+        if problems:
+            raise ValueError(problems[0])  # the rest is reported by config_errors (issue #19, one pass)
         return self
+
+
+def config_problems(listeners: List[ListenerConfig], devices: List[DeviceConfig],
+                    known_ids: Optional[List[str]] = None, complete: bool = True) -> List[str]:
+    """Every cross-item problem of a configuration (``SimConfig`` raises the first one).
+
+    Also used best-effort on the valid part of an invalid configuration (issue #19): ``known_ids`` are the
+    listener ids including invalid listeners (so references to them are not reported as unknown), and
+    ``complete=False`` skips checks that would be wrong when some devices are missing (``default_unit``).
+    """
+    out: List[str] = []
+    ids = [l.id for l in listeners]
+    known = list(known_ids) if known_ids is not None else ids
+    dup = sorted({i for i in ids if ids.count(i) > 1})
+    if dup:
+        out.append(f"duplicate listener id: {dup}")
+    eps = [(l.host, l.port, l.type == "udp") for l in listeners if l.type not in SERIAL_TYPES]
+    dup_ep = sorted({f"{h}:{p}" + ("/udp" if u else "") for h, p, u in eps if eps.count((h, p, u)) > 1})
+    if dup_ep:
+        out.append(f"listeners share the same host:port: {dup_ep}")
+    ports = [str(l.port) for l in listeners if l.type in SERIAL_TYPES and l.port != PTY_PORT]
+    dup_port = sorted({p for p in ports if ports.count(p) > 1})
+    if dup_port:
+        out.append(f"serial listeners share the same port: {dup_port}")
+    links = [l.link for l in listeners if l.link]
+    dup_link = sorted({k for k in links if links.count(k) > 1})
+    if dup_link:
+        out.append(f"pty listeners share the same link: {dup_link}")
+    names = [d.name for d in devices]
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        out.append(f"duplicate device name: {dup}")
+    seen: Dict[tuple, str] = {}
+    for d in devices:
+        for lid in (list(d.listeners) if d.listeners is not None else known):
+            if lid not in known:
+                out.append(f"device {d.name!r}: unknown listener {lid!r} (known: {', '.join(known)})")
+                continue
+            key = (lid, d.unit_id)
+            if key in seen:
+                out.append(f"listener {lid!r}: unit_id {d.unit_id} used by both {seen[key]!r} and {d.name!r}")
+                continue
+            seen[key] = d.name
+    if complete:
+        for l in listeners:
+            if l.default_unit is not None and (l.id, l.default_unit) not in seen:
+                out.append(f"listener {l.id!r}: default_unit {l.default_unit} is not a device on it")
+    from .templates import expand_device  # lazy: templates imports this module
+
+    reserved = reserved_names()
+    for d in devices:  # template / override / address layout errors surface at load time
+        try:
+            check_point_names(d.name, [p.name for p in expand_device(d)], reserved)
+        except ValueError as e:
+            out.append(str(e))
+    return out
 
 
 # Names a behavior expression sees besides the device's own points (engine.step): point idents must not shadow them.

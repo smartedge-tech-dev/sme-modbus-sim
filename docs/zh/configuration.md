@@ -241,7 +241,8 @@ float32 的 1.0（0x3F800000）发送如下：
 `validate` 和 `run` 每条错误输出一行：`文件:行号: 路径: 消息`。常见错误（未加引号的 `ON` / `OFF`、把 `datatype:`
 写成 `type:`、键名拼错、地址重叠或越界、`unit_id` / 设备名 / listener 端口重复）会附带简短的 `(hint: ...)`。
 路径中的列表元素用其 `name` / `id` 表示（`devices[PCS-1].points[p_setpoint].datatype`）；行号尽力而为，
-无法确定时（例如仅来自模板的点）省略。
+无法确定时（例如仅来自模板的点）省略。错误一次报全：即使有字段错误，文件中其它位置的未知 `template:`、
+地址重叠、名称 / `unit_id` 重复、引用不存在的 listener 也会同时报出（这些检查在能通过校验的部分上进行）。
 
 ```text
 site.yaml: invalid
