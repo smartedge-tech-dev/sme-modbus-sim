@@ -104,10 +104,10 @@ def _load_templates(directory) -> None:
 
 
 def _validate(argv) -> int:
-    from .config import load_file
+    from .config_errors import load_file_checked
     from .engine import Engine
 
-    return run_validate(argv, prog=APP_NAME, load=load_file,
+    return run_validate(argv, prog=APP_NAME, load=load_file_checked,
                         before=lambda args: _load_templates(args.templates_dir),
                         build=lambda cfg, path: Engine(cfg, path.resolve().parent),  # behaviors / initial values
                         summary=lambda cfg: f"{len(cfg.listeners)} listeners, {len(cfg.devices)} devices")
@@ -330,7 +330,8 @@ def main(argv=None) -> int:
     logging.basicConfig(stream=sys.stdout, level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-    from .config import SimConfig, load_file
+    from .config import SimConfig
+    from .config_errors import ConfigError, load_file_checked
     from .engine import Engine
 
     _load_templates(args.templates_dir)  # before the config: devices may use user templates
@@ -339,9 +340,12 @@ def main(argv=None) -> int:
         default = default_config_path()
         path = str(default) if default else None
     try:
-        cfg = load_file(path) if path else SimConfig()
+        cfg = load_file_checked(path) if path else SimConfig()
         text = Path(path).read_text(encoding="utf-8") if path else None
         engine = Engine(cfg, Path(path).resolve().parent if path else None, config_text=text, config_path=path)
+    except ConfigError as e:  # one located line per error (issue #19)
+        print(f"config error: {path}: {len(e.errors)} error(s)\n{e}", file=sys.stderr)
+        return 2
     except Exception as e:
         print(f"config error: {e}", file=sys.stderr)
         return 2
