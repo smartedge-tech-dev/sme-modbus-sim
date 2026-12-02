@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-02
+
 ### Added
 
 - Repeatable runs (#24): `simulation.seed` / `--seed N` (the flag wins) seeds the random behaviors (`random`, `random_walk`, `noise`, `expr` random functions) and the probability / jitter of fault rules once at start. sme-sim-common 1.4 has no seed hook, so its process-wide `random` generator is seeded; see Automation and CI for the limits.
