@@ -665,6 +665,49 @@ class Engine(BaseEngine):
         self.wake()
         return p.read()
 
+    def set_points(self, items: List[Dict[str, Any]], atomic: bool = False,
+                   source: str = "bulk write") -> Dict[str, Any]:
+        """Engine-side write of many points in one synchronous pass (one event, one ``wake()``).
+
+        ``items`` are ``{"device", "point", "value"}``. Every value is checked like :meth:`set_point`
+        (``strict``; ``access`` is bypassed). A point that does not exist or whose value is rejected is not
+        written and is listed in ``skipped`` (``{"device", "point", "reason"}``). With ``atomic`` nothing is
+        written when anything would be skipped. ``sunspec_sf`` points are written first so that points scaled
+        by them (``scale_ref``) are encoded with the new scale factor.
+        Returns ``{"applied": [{"device", "point", "value"}], "skipped": [...]}``.
+        """
+        skipped: List[Dict[str, Any]] = []
+        todo: List[Tuple[Dict[str, Any], PointRuntime]] = []
+        for it in items:
+            dev, pt = str(it.get("device", "")), str(it.get("point", ""))
+            try:
+                p = self._point(dev, pt)
+                p.normalize(it.get("value"), strict=True)
+            except KeyError as e:
+                skipped.append({"device": dev, "point": pt, "reason": str(e).strip("'\"")})
+                continue
+            except (ValueError, TypeError) as e:
+                skipped.append({"device": dev, "point": pt, "reason": str(e) or type(e).__name__})
+                continue
+            todo.append((it, p))
+        if atomic and skipped:
+            return {"applied": [], "skipped": skipped}
+        todo.sort(key=lambda x: x[1].datatype != "sunspec_sf")  # stable: request order otherwise
+        applied: List[Dict[str, Any]] = []
+        for it, p in todo:
+            try:
+                p.set_value(it.get("value"), strict=True)
+            except (ValueError, TypeError) as e:  # e.g. range changed by a scale factor written just before
+                skipped.append({"device": p.dev.name, "point": p.name, "reason": str(e) or type(e).__name__})
+                continue
+            p.error = None
+            applied.append({"device": p.dev.name, "point": p.name, "value": p.json_value()})
+        if applied:
+            self.log_event("write", f"{source}: {len(applied)} point(s) written"
+                                    + (f", {len(skipped)} skipped" if skipped else ""))
+            self.wake()
+        return {"applied": applied, "skipped": skipped}
+
     def history(self, device: str, point: str) -> List[Tuple[float, float]]:
         return list(self._point(device, point).history)
 

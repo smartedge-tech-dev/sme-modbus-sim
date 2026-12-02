@@ -72,6 +72,10 @@ docker run --rm -p 8081:8081 -p 5020:5020 -p 5021:5021 ghcr.io/smartedge-tech-de
 Images are published for `linux/amd64`, `linux/arm64` and `linux/arm/v7`. Offline archives
 (`docker load -i`) are attached to each release. Set `-e TZ=Asia/Tokyo` for a local clock (default UTC).
 To use your own config: `-v ./my.yaml:/app/configs/my.yaml ... -c configs/my.yaml`.
+Named scenarios (**File > Scenarios…**) are saved in `scenarios/` next to the config file, so mount a writable
+folder to keep them with your config: `-v ./site:/app/site ... -c site/my.yaml` stores them in
+`./site/scenarios/`. With the bundled demo config they go to `~/.sme-modbus-sim/scenarios/` inside the
+container and are lost with `--rm`.
 
 ### Serial RTU and RTU over TCP
 

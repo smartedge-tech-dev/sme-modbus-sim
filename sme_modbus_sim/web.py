@@ -23,7 +23,9 @@ from sme_sim_common.templates import NAME_RE
 from sme_sim_common.web import bad, make_base_app
 
 from . import __version__
+from . import csvtable
 from . import scan as sc
+from . import scenarios as scn
 from . import templates as tpl
 from . import xlsx
 from .config import DeviceConfig, SimConfig, atomic_write_text
@@ -34,6 +36,11 @@ STATIC = Path(__file__).resolve().parent / "static"
 
 class WriteReq(BaseModel):
     value: Any
+
+
+class BulkWriteReq(BaseModel):
+    writes: List[Dict[str, Any]]
+    atomic: bool = False
 
 
 def next_free_unit(cfg: SimConfig, listeners: List[str]) -> Optional[int]:
@@ -55,9 +62,11 @@ def duplicate_unit(engine: Engine, dev: Dict[str, Any], name: str, body: Dict[st
     return {**dev, "unit_id": unit}
 
 
-def modbus_router(engine: Engine) -> APIRouter:
+def modbus_router(engine: Engine, config_path: Optional[str | Path] = None) -> APIRouter:
     """Modbus-specific routes (matched before the static mounts)."""
     r = APIRouter()
+    if config_path is None:
+        config_path = getattr(engine, "config_path", None)
 
     def point_or_404(device: str, point: str):
         try:
@@ -78,6 +87,18 @@ def modbus_router(engine: Engine) -> APIRouter:
         except (ValueError, TypeError) as e:
             raise bad(400, e) from None
         return {"device": device, "point": point, "value": value}
+
+    @r.post("/api/write")
+    async def bulk_write(req: BulkWriteReq):
+        """Many points in one request (one event, one broadcast). Points that do not exist or reject their value
+        are skipped and listed; with ``atomic`` nothing is written then (400)."""
+        res = engine.set_points(req.writes, atomic=req.atomic)
+        if req.atomic and res["skipped"]:
+            raise bad(400, f"{len(res['skipped'])} write(s) rejected, nothing written",
+                      errors=[f"{s['device']}/{s['point']}: {s['reason']}" for s in res["skipped"]])
+        return res
+
+    add_scenario_routes(r, engine, config_path)
 
     @r.get("/api/trace")
     async def trace(limit: int = 200, unit: Optional[int] = None, fc: Optional[int] = None,
@@ -422,8 +443,106 @@ def add_scan_routes(r: APIRouter, engine: Engine) -> None:
         return out
 
 
+# ---- scenario snapshots, CSV point table (issue #21)
+
+def _json_download(data: Any, filename: str) -> Response:
+    return Response(json.dumps(data, indent=2, ensure_ascii=False) + "\n", media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+def add_scenario_routes(r: APIRouter, engine: Engine, config_path: Optional[str | Path]) -> None:
+    store = scn.ScenarioStore(scn.scenarios_dir(config_path))
+
+    async def body_of(request: Request) -> Any:
+        try:
+            return json.loads(await request.body() or b"{}")
+        except ValueError as e:
+            raise bad(400, f"invalid JSON: {e}") from None
+
+    def name_or_400(name: Any) -> str:
+        try:
+            return scn.check_name(name)
+        except ValueError as e:
+            raise bad(400, e) from None
+
+    def restore(snap: Any) -> Dict[str, Any]:
+        try:
+            return scn.restore(engine, snap)
+        except ValueError as e:
+            raise bad(400, e) from None
+
+    @r.get("/api/snapshot")
+    async def snapshot_get(download: bool = False):
+        snap = scn.take(engine)
+        return _json_download(snap, f"snapshot-{time.strftime('%Y%m%d-%H%M%S')}.json") if download else snap
+
+    @r.post("/api/snapshot")
+    async def snapshot_restore(request: Request):
+        return restore(await body_of(request))
+
+    @r.get("/api/scenarios")
+    async def scenarios_list():
+        return {"dir": str(store.dir), "fingerprint": scn.fingerprint(engine),
+                "scenarios": store.list(scn.fingerprint(engine))}
+
+    @r.post("/api/scenarios")
+    async def scenarios_save(request: Request):
+        """``{name, overwrite?, snapshot?}``: save the current values (or the given snapshot) as ``name``."""
+        body = await body_of(request)
+        if not isinstance(body, dict):
+            raise bad(400, "expected a JSON object")
+        name = name_or_400(body.get("name"))
+        snap = body.get("snapshot")
+        try:
+            snap = scn.validate(snap) if snap is not None else scn.take(engine, name)
+            path = store.save(name, snap, overwrite=bool(body.get("overwrite")))
+        except FileExistsError as e:
+            raise bad(409, e) from None
+        except ValueError as e:
+            raise bad(400, e) from None
+        except OSError as e:
+            raise bad(400, f"cannot write {store.path(name)}: {e.strerror or e}") from None
+        engine.log_event("config", f"scenario {name!r} saved ({path})")
+        return {"ok": True, "name": name, "path": str(path),
+                "points": sum(len(v) for v in snap["values"].values())}
+
+    def load(name: str) -> Dict[str, Any]:
+        name_or_400(name)
+        try:
+            return store.load(name)
+        except KeyError as e:
+            raise bad(404, str(e).strip("'\"")) from None
+        except (OSError, ValueError) as e:
+            raise bad(400, e) from None
+
+    @r.get("/api/scenarios/{name}")
+    async def scenarios_get(name: str, download: bool = False):
+        snap = load(name)
+        return _json_download(snap, f"{name}.json") if download else snap
+
+    @r.post("/api/scenarios/{name}/restore")
+    async def scenarios_restore(name: str):
+        return {"name": name, **restore(load(name))}
+
+    @r.delete("/api/scenarios/{name}")
+    async def scenarios_delete(name: str):
+        name_or_400(name)
+        try:
+            store.delete(name)
+        except KeyError as e:
+            raise bad(404, str(e).strip("'\"")) from None
+        engine.log_event("config", f"scenario {name!r} deleted")
+        return {"ok": True}
+
+    @r.get("/api/config/csv")
+    async def config_csv():
+        return Response(csvtable.export_csv(engine.config), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{csvtable.EXPORT_FILE}"'})
+
+
 def create_app(engine: Engine, config_path: Optional[str | Path] = None) -> FastAPI:
     return make_base_app(engine, config_path=config_path, static_dir=STATIC, title="SME ModbusSim",
                          version=__version__, config_model=SimConfig, device_model=DeviceConfig,
                          xlsx=xlsx.SCHEMA, templates=tpl.registry, duplicate_hook=duplicate_unit,
-                         product_routers=[modbus_router(engine)])
+                         import_hooks={".csv": csvtable.csv_import_hook},
+                         product_routers=[modbus_router(engine, config_path)])

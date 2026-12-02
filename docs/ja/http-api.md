@@ -56,8 +56,51 @@ WebSocket はトレースを最大 1 秒に 1 回、1 メッセージ最大 100 
 | `GET` | `/api/config/xlsx` | 実行中の設定を `.xlsx` で取得 |
 | `GET` | `/api/config/xlsx-template` | 空のブック |
 | `POST` | `/api/config/import` | ブックをインポート（マルチパート `file`）。エラー時 `400` とエラー一覧 |
+| `GET` | `/api/config/csv` | 実行中の設定のポイントを CSV で出力（UTF-8 BOM 付き）。`/api/config/import` は `.csv` も受け付けます |
 | `POST` | `/api/templates/reload` | ユーザーテンプレートディレクトリを再読込。`loaded` とファイルごとの `errors` を返す |
 | `POST` | `/api/templates/from-device/{device}` | デバイスの展開済みポイントをユーザーテンプレートとして保存（`{"name", "overwrite"}`）。既存なら `409` |
+
+## 一括書き込みとシナリオ
+
+| Method | Path | 説明 |
+|---|---|---|
+| `POST` | `/api/write` | 複数ポイントを書き込む: `{"writes": [{"device", "point", "value"}, ...], "atomic": false}` |
+| `GET` | `/api/snapshot` | 全ポイントの現在値（`?download=true` で `.json` 添付ファイル） |
+| `POST` | `/api/snapshot` | スナップショット（`GET /api/snapshot` の JSON）を復元 |
+| `GET` | `/api/scenarios` | 名前付きシナリオ一覧: `{"dir", "fingerprint", "scenarios": [{"name", "created", "points", "fingerprint", "matches"}]}` |
+| `POST` | `/api/scenarios` | 現在値を `{"name"}` で保存（置き換えは `"overwrite": true`、`"snapshot": {...}` でアップロードしたスナップショットを保存）。既存なら `409` |
+| `GET` | `/api/scenarios/{name}` | 保存済みスナップショット（`?download=true` で `{name}.json`） |
+| `POST` | `/api/scenarios/{name}/restore` | 名前付きシナリオを復元 |
+| `DELETE` | `/api/scenarios/{name}` | 名前付きシナリオを削除 |
+
+**一括書き込み**は各値を単点書き込みと同じく検査し（min / max とデータ型の範囲。`access` は検査しない）、受け付けた
+ポイントを 1 回でまとめて書き込みます（ログのイベント 1 件、UI 更新 1 回）。存在しないポイントや値を受け付けない
+ポイントは書き込まず `skipped` に列挙します（`{"applied": [{"device", "point", "value"}], "skipped": [{"device", "point", "reason"}]}`）。
+`"atomic": true` では 1 件でもスキップがあれば何も書き込まず、`400` と `{"detail": {"message", "errors": [...]}}` を返します。
+変更されるのは列挙したポイントだけです。Web UI は「選択中**かつ**表示中」のポイントだけを送ります（フィルターで
+隠れた選択や別デバイスの選択は書き込みません）。
+
+**スナップショット / シナリオ**は実行時の状態で、設定ファイルには書き込みません:
+
+```json
+{"version": 1, "name": "full-load", "created": "2026-12-02T10:00:00+00:00", "fingerprint": "3f9c0a1b2c3d4e5f",
+ "values": {"PCS-1": {"p_setpoint": 12.5, "mode": 2}}, "behaviors": {"PCS-1": {"soc": "random_walk"}}}
+```
+
+値は `GET /api/state` と同じ表現です（`enum` は数値、NaN / 未実装は `null`）。復元はポイント単位で書き込み（同じ
+レジスタの bit は互いに独立、`sunspec_sf` を先に書く）、`{"applied": N, "skipped": [{"device", "point", "reason"}], "warnings": [...]}` を返します:
+
+- 実行中の設定に存在しないポイントや値を受け付けないポイントはスキップして列挙します。
+- `fingerprint` は全 `device/point` 名のハッシュです。異なる場合は別の設定のスナップショットである旨を警告します
+  （一致するポイントは復元します）。
+- 挙動（behavior）で動くポイントも復元しますが、次の tick で挙動に上書きされる旨を警告します（凍結はしません。
+  値を保持したい場合は `freeze` 故障ルールを使います）。
+
+名前付きシナリオは `-c` で指定した設定ファイルと同じフォルダーの `scenarios/` に `<name>.json`
+（名前は `A-Z a-z 0-9 . _ -` の 1〜64 文字）として保存します。同梱のデモ設定を使っている場合は
+`~/.sme-modbus-sim/scenarios/` に保存し、インストール先には書き込みません。Windows exe 既定の
+`~/.sme-modbus-sim/config.yaml` も同じフォルダーを使います。Web UI では **ファイル > シナリオ…** から、選択して
+ワンクリックで復元、現在値の保存、JSON のダウンロード / アップロードができます。
 
 ## 故障注入
 

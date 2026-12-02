@@ -27,9 +27,17 @@
 
     <main class="main">
       <section id="devHeader" class="devheader"></section>
+      <div class="bulkbar" id="bulkBar" hidden>
+        <span id="bulkInfo"></span>
+        <input type="text" id="bulkValue" class="mono" autocomplete="off">
+        <button type="button" class="btn small primary" id="bulkApply" data-i18n="bulk.apply">Apply to selected</button>
+        <button type="button" class="btn small" id="bulkClear" data-i18n="bulk.clear">Clear selection</button>
+        <span class="muted" id="bulkHidden"></span>
+      </div>
       <div class="tablewrap">
         <table class="points">
           <thead><tr>
+            <th class="pick"><input type="checkbox" id="ptAll" data-i18n-title="bulk.all" data-i18n-aria-label="bulk.all"></th>
             <th data-i18n="common.col.name">Name</th>
             <th data-i18n="col.table">Table</th>
             <th class="num"><button type="button" class="addrmode" id="addrMode" data-i18n-title="col.address.title"></button></th>
@@ -308,6 +316,30 @@
     </div>
   </form>
 </dialog>
+<dialog id="dlgScen" class="dialog sh-dialog">
+  <form class="dlgform" id="scnForm">
+    <h3 data-i18n="scn.title">Scenarios</h3>
+    <p class="hint" id="scnHint"></p>
+    <label class="ddf"><span data-i18n="scn.list">Saved scenarios</span><select id="scnList" size="6"></select></label>
+    <div class="dlgbtns left">
+      <button class="btn primary" type="button" id="scnRestore" data-i18n="scn.restore">Restore</button>
+      <button class="btn" type="button" id="scnDownload" data-i18n="scn.download">Download JSON</button>
+      <button class="btn danger" type="button" id="scnDelete" data-i18n="scn.delete">Delete</button>
+    </div>
+    <label class="ddf"><span data-i18n="scn.name">Save current values as</span><input type="text" id="scnName" maxlength="64" pattern="[A-Za-z0-9._\-]{1,64}" autocomplete="off"></label>
+    <div class="dlgbtns left">
+      <button class="btn" type="submit" id="scnSave" data-i18n="scn.save">Save</button>
+      <button class="btn" type="button" id="scnSnap" data-i18n="scn.snapshot">Download current values (JSON)</button>
+      <button class="btn" type="button" id="scnUpload" data-i18n="scn.upload">Restore from JSON file…</button>
+    </div>
+    <div class="err" id="scnErr"></div>
+    <div class="dlgbtns">
+      <button class="btn" type="button" id="scnClose" data-i18n="common.dlg.close">Close</button>
+    </div>
+  </form>
+</dialog>
+<input type="file" id="scnFile" accept=".json,application/json" hidden>
+<input type="file" id="csvFile" accept=".csv,text/csv" hidden>
 <input type="file" id="xlsxFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 
 <script src="/sme-sim-common/vendor/vendor.js?v=__SME_SIM_COMMON_VERSION__"></script>
