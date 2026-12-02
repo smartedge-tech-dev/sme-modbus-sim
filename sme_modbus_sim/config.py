@@ -242,18 +242,20 @@ class PointConfig(_Model):
             raise ValueError("behavior needs a 'type'")
         return v
 
-    @model_validator(mode="before")
-    @classmethod
-    def _defaults(cls, data: Any) -> Any:
-        if isinstance(data, dict) and data.get("table") in TABLES:
-            data = dict(data)
-            bits = data["table"] in BIT_TABLES
-            data.setdefault("datatype", "bool" if bits else "uint16")
-            data.setdefault("access", "rw" if data["table"] in ("coil", "holding") else "r")
-        return data
+    def _derive_defaults(self) -> None:
+        # datatype / access follow from the table when omitted. Set without marking them as set fields, so saving
+        # (which writes the set fields only, issue #35) does not spell them out.
+        if self.table not in TABLES:
+            return
+        derived = {"datatype": "bool" if self.table in BIT_TABLES else "uint16",
+                   "access": "rw" if self.table in ("coil", "holding") else "r"}
+        for key, value in derived.items():
+            if key not in self.model_fields_set:
+                object.__setattr__(self, key, value)
 
     @model_validator(mode="after")
     def _check(self) -> "PointConfig":
+        self._derive_defaults()
         if self.scale == 0:
             raise ValueError(f"point {self.name!r}: scale must not be 0")
         if self.min is not None and self.max is not None and self.min > self.max:

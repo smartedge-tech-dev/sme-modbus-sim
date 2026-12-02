@@ -104,10 +104,12 @@ def _load_templates(directory) -> None:
 
 
 def _validate(argv) -> int:
-    from .config_errors import load_file_checked
+    from .config import SimConfig
+    from .config_errors import CONFIG_ERRORS, load_file_checked
     from .engine import Engine
 
-    return run_validate(argv, prog=APP_NAME, load=load_file_checked,
+    return run_validate(argv, prog=APP_NAME, load=load_file_checked, config_model=SimConfig,
+                        config_errors=CONFIG_ERRORS,
                         before=lambda args: _load_templates(args.templates_dir),
                         build=lambda cfg, path: Engine(cfg, path.resolve().parent),  # behaviors / initial values
                         summary=lambda cfg: f"{len(cfg.listeners)} listeners, {len(cfg.devices)} devices")
@@ -347,7 +349,7 @@ def main(argv=None) -> int:
         engine = Engine(cfg, Path(path).resolve().parent if path else None, config_text=text, config_path=path,
                         seed=args.seed)
     except ConfigError as e:  # one located line per error (issue #19)
-        print(f"config error: {path}: {len(e.errors)} error(s)\n{e}", file=sys.stderr)
+        print(f"config error: {path}: {len(e.errors)} error(s)\n{e.text(str(path))}", file=sys.stderr)
         return 2
     except Exception as e:
         print(f"config error: {e}", file=sys.stderr)

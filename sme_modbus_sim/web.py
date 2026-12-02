@@ -17,12 +17,10 @@ from typing import Any, Dict, List, Optional
 import yaml
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
-from pydantic import BaseModel, ValidationError
-from starlette.routing import Route
+from pydantic import BaseModel
 from sme_sim_common.behaviors import ReplayTable
 from sme_sim_common.templates import NAME_RE
 from sme_sim_common.web import bad, make_base_app
-from sme_sim_common.xlsx import RowError, RowMessage
 
 from . import __version__
 from . import csvtable
@@ -30,8 +28,8 @@ from . import scan as sc
 from . import scenarios as scn
 from . import templates as tpl
 from . import xlsx
-from .config import DeviceConfig, SimConfig, atomic_write_text, parse_text
-from .config_errors import locate_errors
+from .config import DeviceConfig, SimConfig, atomic_write_text
+from .config_errors import CONFIG_ERRORS
 from .engine import Engine, behavior_kinds
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -382,7 +380,7 @@ def add_scan_routes(r: APIRouter, engine: Engine) -> None:
         except (TypeError, ValueError) as e:
             raise bad(400, e) from None
         try:
-            await engine.reload(cfg, engine.dump_config(cfg))
+            await engine.reload(cfg)
         except Exception as e:  # noqa: BLE001 - the old config keeps running
             raise bad(400, e) from None
         engine.log_event("config", f"device {name} added from scan of {result.get('target')}")
@@ -448,7 +446,7 @@ def add_scan_routes(r: APIRouter, engine: Engine) -> None:
         except (TypeError, ValueError) as e:
             raise bad(400, e) from None
         try:
-            await engine.reload(cfg, engine.dump_config(cfg))
+            await engine.reload(cfg)
         except Exception as e:  # noqa: BLE001 - the old config keeps running
             raise bad(400, e) from None
         engine.log_event("config", f"device {name}: replay of {file} attached to {len(cols)} points")
@@ -598,55 +596,40 @@ async def behavior_apply(engine: Engine, key: Any, point: str, spec: Optional[Di
     if not own:
         dev.pop("points")
     cfg = SimConfig.model_validate(data)
-    await engine.reload(cfg, engine.dump_config(cfg))
+    await engine.reload(cfg)
     what = (spec or {}).get("type", "none")
     engine.log_event("config", f"device {key}: point {point} behavior set to {what}"
                      + (" (template override)" if override else ""))
     return {"device": key, "point": point, "override": override}
 
 
-def config_put_error(exc: BaseException, text: str):
-    """400 for a ``PUT /api/config`` body that does not parse / validate (issue #19): ``detail`` / ``error`` stay
-    one string (the located lines joined with ``"; "``, same text as the CLI minus the file name); ``errors``
-    (one string per error) and ``error_details`` (``{sheet: "config", message, path?, line?}``) are added through
-    common's ``import_errors`` channel of ``error_response``."""
-    located = locate_errors(exc, text)
-    lines = [e.text() for e in located]
-    http = bad(400, "; ".join(lines))
-    http.import_errors = [RowMessage(t, RowError(sheet="config", message=e.message + (f" (hint: {e.hint})" if e.hint else ""),
-                                                 path=e.loc_path or None, line=e.line))
-                          for t, e in zip(lines, located)]
-    return http
-
-
-def _locate_config_put_errors(app: FastAPI) -> None:
-    """Put a ``PUT /api/config`` route in front of common's: it validates the body first and answers located
-    errors; a valid body is handed to common's handler unchanged (apply, dirty marker, undo)."""
-    common = next((r for r in app.router.routes if isinstance(r, Route) and r.path == "/api/config"
-                   and "PUT" in (r.methods or ())), None)
-    if common is None:
-        return
-
-    async def config_put(request: Request):
-        body = await request.body()  # cached on the request: common's handler reads it again
-        try:
-            text = body.decode("utf-8")
-            parse_text(text)
-        except (yaml.YAMLError, ValidationError) as e:
-            raise config_put_error(e, text) from None
-        except ValueError:
-            pass  # e.g. not UTF-8: common's handler answers as before
-        return await common.endpoint(request)
-
-    app.router.routes.insert(0, Route("/api/config", config_put, methods=["PUT"]))
+def behavior_targets(engine: Engine, key: Any) -> List[Any]:
+    """``behavior_targets_hook`` (sme-sim-common#20): every point of the device with the behavior types it takes.
+    Numeric points take any type (plain name), bit / bool points only the bit behaviors; string / enum /
+    sunspec_sf points are listed as not editable, so ``PUT .../behavior`` answers 409 with the reason (points the
+    device does not have stay 404)."""
+    dev = engine.devices.get(key)
+    out: List[Any] = []
+    for name, p in (dev.by_name.items() if dev is not None else ()):
+        kinds = behavior_kinds(p.datatype)
+        if kinds is None:
+            out.append(name)
+        elif kinds:
+            out.append({"point": name, "behavior_kinds": list(kinds)})
+        else:
+            out.append({"point": name, "editable": False,
+                        "reason": f"{key}/{name}: behaviors cannot be edited on {p.datatype} points "
+                                  "(only numeric and bit / bool points take a behavior)"})
+    return out
 
 
 def create_app(engine: Engine, config_path: Optional[str | Path] = None) -> FastAPI:
-    app = make_base_app(engine, config_path=config_path, static_dir=STATIC, title="SME ModbusSim",
+    # Located config errors (issue #19): the generic part and the PUT /api/config answer (errors + error_details)
+    # come from sme-sim-common (#23); CONFIG_ERRORS adds the Modbus locator, protocol hints and one-pass checks.
+    return make_base_app(engine, config_path=config_path, static_dir=STATIC, title="SME ModbusSim",
                          version=__version__, config_model=SimConfig, device_model=DeviceConfig,
                          xlsx=xlsx.SCHEMA, templates=tpl.registry, duplicate_hook=duplicate_unit,
                          import_hooks={".csv": csvtable.csv_import_hook},
                          behavior_validate_hook=behavior_validate, behavior_apply_hook=behavior_apply,
+                         behavior_targets_hook=behavior_targets, config_errors=CONFIG_ERRORS,
                          product_routers=[modbus_router(engine, config_path)])
-    _locate_config_put_errors(app)
-    return app
