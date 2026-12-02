@@ -169,14 +169,15 @@ The token protects only the web UI / HTTP API port, not the Modbus listeners. Do
   before the import (with its comments); point values are not restored (`"runtime_restored": false`). 404 = unknown
   or expired token, 409 = the config changed after the import.
 - A failed import answers 400 with `errors: [str]` plus `error_details: [{sheet, row?, column?, message, path?}]`
-  (CSV errors use sheet `CSV` and the file line as `row`); warnings come with `warning_details`.
+  (CSV errors use sheet `CSV`; `row` is the physical file line where the record starts, so a quoted cell spanning several lines does not shift the rows after it); warnings come with `warning_details`.
 
 ## Behavior editor
 
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/behaviors` | Behavior types and their parameters (`{"types": [...], "editable": true}`) |
+| `GET` | `/api/devices/{device}/behavior-targets` | Points of the device that take a behavior, with the behavior types each accepts (shapes below) |
 | `PUT` | `/api/devices/{device}/points/{point}/behavior` | Set a point's behavior: `{"behavior": {...}}`, `{"behavior": null}` (remove) or `{"yaml": "type: sine
 ..."}` |
 
-The spec is checked against the parameter schema, then against the point datatype (numeric: every type; `bool` / `bit`: `pulse`, `expr`, `follow`; `string` / `enum` / `sunspec_sf`: refused). A type the point does not take answers 400 naming the allowed types; a `string` / `enum` / `sunspec_sf` point answers 409 with the reason in `detail`; an unknown device or point 404. `GET /api/devices/{device}/behavior-targets` lists the points that take a behavior (`points`) and, per point, `targets: [{point, editable, behavior_kinds?, reason?}]`. The change is applied like a device edit (running configuration + reload, unsaved-changes marker on; **File > Save** writes the file). On a template device it is stored as a point override on that device (`"override": true` in the answer). Each point in the snapshot carries `behavior_spec` (the full spec) and `behavior_edit` (`"all"`, `"bit"` or `null`).
+The spec is checked against the parameter schema, then against the point datatype (numeric: every type; `bool` / `bit`: `pulse`, `expr`, `follow`; `string` / `enum` / `sunspec_sf`: refused). A type the point does not take answers 400 naming the allowed types; a `string` / `enum` / `sunspec_sf` point answers 409 with the reason in `detail`; an unknown device or point 404. `GET /api/devices/{device}/behavior-targets` lists the points that take a behavior (`points`) and, per point, `targets`, one item per point in one of three shapes: a plain point-name string (`"p_setpoint"`) is a numeric point and accepts every behavior type; `{point, behavior_kinds}` is a `bit` / `bool` point and accepts only the listed types; `{point, editable: false, reason}` is a `string` / `enum` / `sunspec_sf` point that takes no behavior (`PUT .../behavior` answers 409 with that reason). The change is applied like a device edit (running configuration + reload, unsaved-changes marker on; **File > Save** writes the file). On a template device it is stored as a point override on that device (`"override": true` in the answer). Each point in the snapshot carries `behavior_spec` (the full spec) and `behavior_edit` (`"all"`, `"bit"` or `null`).

@@ -109,6 +109,17 @@ One Windows PC: Windows has no built-in virtual COM port pair. Create one with [
 
 ### From source / pip
 
+Released versions are on [PyPI](https://pypi.org/project/sme-modbus-sim/). Install the command with [pipx](https://pipx.pypa.io/) (its own isolated environment) or with `pip` into a virtual environment:
+
+```bash
+pipx install sme-modbus-sim      # or, inside a venv: pip install sme-modbus-sim
+sme-modbus-sim                   # = sme-modbus-sim run
+```
+
+The first run creates `~/.sme-modbus-sim/config.yaml` from the bundled demo; `pipx upgrade sme-modbus-sim` (or `pip install -U sme-modbus-sim`) updates it.
+
+From a source checkout:
+
 ```bash
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt        # Windows: .venv\Scripts\pip
@@ -200,4 +211,4 @@ Need a feature added to SME ModbusSim, or help integrating your devices or EMS? 
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/smartedge-tech-dev/sme-modbus-sim/blob/main/LICENSE)

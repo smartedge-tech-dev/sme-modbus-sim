@@ -1,9 +1,12 @@
 # 開発
 
 ```powershell
-.venv\Scripts\pip install pytest
+python -m venv .venv
+.venv\Scripts\pip install -r requirements-dev.txt
 .venv\Scripts\python -m pytest -q
 ```
+
+`requirements-dev.txt` は実行時の依存関係とテスト用ツール（pytest、httpx、pymodbus、pysunspec2、cryptography）をインストールします。
 
 ## スクリーンショット
 

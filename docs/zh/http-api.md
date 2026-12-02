@@ -160,14 +160,15 @@ WebSocket 推送流量记录每秒最多一次、每条消息最多 100 条；�
   `POST /api/undo/{TOKEN}`（120 秒内、仅一次）把设备恢复到原列表位置，或恢复导入前的配置（含注释）；点值不恢复
   （`"runtime_restored": false`）。404 = 未知或已过期，409 = 导入后配置已被修改。
 - 导入失败返回 400，带 `errors: [str]` 和 `error_details: [{sheet, row?, column?, message, path?}]`
-  （CSV 错误的 sheet 为 `CSV`，`row` 为文件行号）；警告带 `warning_details`。
+  （CSV 错误的 sheet 为 `CSV`，`row` 为该记录起始的文件物理行号；引号内跨多行的单元格不会使后续行号错位）；警告带 `warning_details`。
 
 ## 行为编辑器
 
 | Method | Path | 说明 |
 |---|---|---|
 | `GET` | `/api/behaviors` | 行为 type 及其参数（`{"types": [...], "editable": true}`） |
+| `GET` | `/api/devices/{device}/behavior-targets` | 设备中可设置行为的点，以及每个点接受的行为 type（形状见下文） |
 | `PUT` | `/api/devices/{device}/points/{point}/behavior` | 设置点的行为：`{"behavior": {...}}`、`{"behavior": null}`（移除）或 `{"yaml": "type: sine
 ..."}` |
 
-spec 先按参数 schema 校验，再按点的 datatype 校验（数值型：全部 type；`bool` / `bit`：`pulse`、`expr`、`follow`；`string` / `enum` / `sunspec_sf`：拒绝）。点不接受的 type 返回 400 并列出允许的 type；`string` / `enum` / `sunspec_sf` 点返回 409，原因在 `detail`；未知设备或点返回 404。`GET /api/devices/{device}/behavior-targets` 返回可设置行为的点（`points`）以及逐点的 `targets: [{point, editable, behavior_kinds?, reason?}]`。修改与设备编辑相同：写入运行中配置并重载（未保存标记亮起，写文件用 **文件 > 保存**）；模板设备上作为该设备的点覆盖保存（响应中 `"override": true`）。快照中每个点带 `behavior_spec`（完整 spec）和 `behavior_edit`（`"all"`、`"bit"` 或 `null`）。
+spec 先按参数 schema 校验，再按点的 datatype 校验（数值型：全部 type；`bool` / `bit`：`pulse`、`expr`、`follow`；`string` / `enum` / `sunspec_sf`：拒绝）。点不接受的 type 返回 400 并列出允许的 type；`string` / `enum` / `sunspec_sf` 点返回 409，原因在 `detail`；未知设备或点返回 404。`GET /api/devices/{device}/behavior-targets` 返回可设置行为的点（`points`）以及逐点的 `targets`，每项为以下三种形状之一：纯点名字符串（`"p_setpoint"`）表示数值点，接受全部行为 type；`{point, behavior_kinds}` 表示 `bit` / `bool` 点，只接受所列 type；`{point, editable: false, reason}` 表示 `string` / `enum` / `sunspec_sf` 点，不能设置行为（`PUT .../behavior` 以该原因返回 409）。修改与设备编辑相同：写入运行中配置并重载（未保存标记亮起，写文件用 **文件 > 保存**）；模板设备上作为该设备的点覆盖保存（响应中 `"override": true`）。快照中每个点带 `behavior_spec`（完整 spec）和 `behavior_edit`（`"all"`、`"bit"` 或 `null`）。

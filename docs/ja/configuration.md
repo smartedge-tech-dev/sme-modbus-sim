@@ -246,6 +246,8 @@ float32 の 1.0（0x3F800000）は次のように送られます。
 他の箇所にある未知の `template:`、アドレスの重複、名前 / `unit_id` の重複、存在しないリスナーの参照は隠れません
 （これらは正しく読めた部分に対して検査されます）。
 
+エラーは行番号順に並び、`run` も `validate` と同じ `PATH: invalid, N error(s)` の行から始まります。リスナーの衝突（同じ host:port、シリアルポート、pty リンク）は衝突する組ごとに 1 件報告されます（`listener 't2' and 't1' share the same host:port ...`）。`initial` が `min` / `max` の範囲外、またはスケーリング後の raw 値が datatype の範囲に収まらない場合もエラーです。
+
 ```text
 site.yaml: invalid, 2 error(s)
 site.yaml:12: devices[PCS-1].points[st].type: Extra inputs are not permitted (hint: a point's data type is 'datatype:' ('type:' is for listeners and behaviors))
