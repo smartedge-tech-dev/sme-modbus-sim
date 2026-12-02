@@ -14,7 +14,6 @@ sme-sim-common#23). This module provides the three hooks passed as ``config_erro
 
 from __future__ import annotations
 
-import dataclasses
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
@@ -197,21 +196,10 @@ def _model() -> type:
     return SimConfig
 
 
-def _tidy(errors: Sequence[LocatedError]) -> List[LocatedError]:
-    """Errors in line order (unlocated ones last), without a ``<device>: `` message prefix that repeats the last
-    path item (``devices[zz]: zz: unknown template ...`` -> ``devices[zz]: unknown template ...``) (issue #45)."""
-    out = []
-    for e in errors:
-        m = re.search(r"\[([^\]]+)\]$", e.path or "")
-        if m and e.message.startswith(f"{m[1]}: "):
-            e = dataclasses.replace(e, message=e.message[len(m[1]) + 2:])
-        out.append(e)
-    return sorted(out, key=lambda e: (e.line is None, e.line or 0))
-
-
 def locate_errors(exc: BaseException, text: Optional[str] = None) -> List[LocatedError]:
-    """Common's ``locate_errors`` with the Modbus root model and hooks, in line order (:func:`_tidy`)."""
-    return _tidy(_common.locate_errors(exc, text, model=_model(), **CONFIG_ERRORS))
+    """Common's ``locate_errors`` with the Modbus root model and hooks (common sorts by line and drops a repeated
+    ``<device>: `` prefix, sme-sim-common#39)."""
+    return _common.locate_errors(exc, text, model=_model(), **CONFIG_ERRORS)
 
 
 def format_errors(exc: BaseException, text: Optional[str] = None, source: Optional[str] = None) -> List[str]:
@@ -222,9 +210,6 @@ def format_errors(exc: BaseException, text: Optional[str] = None, source: Option
 def load_file_checked(path: Union[str, Path]):
     """Load a config file (``.json`` as JSON, anything else as YAML); YAML / JSON syntax and validation errors raise
     :class:`ConfigError`, one located line per error (``str()`` has no file name, ``.text(source)`` adds it)."""
-    try:
-        return _common.load_file_checked(path, _model(), **CONFIG_ERRORS)
-    except ConfigError as e:
-        raise ConfigError(_tidy(e.errors)) from e.__cause__
+    return _common.load_file_checked(path, _model(), **CONFIG_ERRORS)
 
 

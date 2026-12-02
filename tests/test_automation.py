@@ -16,7 +16,7 @@ POINTS = [
     {"name": "w", "table": "holding", "address": 2, "datatype": "float32",
      "behavior": {"type": "random_walk", "min": 0, "max": 100, "step": 5}},
     {"name": "s", "table": "holding", "address": 4, "datatype": "float32",
-     "behavior": {"type": "sine", "amplitude": 10, "period": 60, "noise": 1}},
+     "behavior": {"type": "sine", "min": -10, "max": 10, "period": 60, "noise": 1}},
     {"name": "x", "table": "holding", "address": 6, "datatype": "float32",
      "behavior": {"type": "expr", "expr": "gauss(2) + noise(1) + uniform(0, 1) + random()"}},
 ]
