@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- sme-sim-common 1.4: the dependency floor is now `sme-sim-common[xlsx]>=1.4,<2`.
+- Optional access token for the web UI / HTTP API / `/ws`: `--token TOKEN` or `SME_SIM_TOKEN` (Bearer header, or `/?token=` once in the browser for a cookie); `GET /healthz` stays open. Without a token nothing changes (#22).
+- Unsaved-changes marker in the header (shared shell): config edits, imports and scan / replay apply make the config dirty, point values and scenarios do not; Save clears it, and leaving the page while dirty asks first.
+- Undo for device delete and Excel / CSV import (undo bar for 10-15 s; config only, point values are not restored).
+- The event log has a kind filter and Export CSV (`modbus-events-*.csv`).
+- Import errors and warnings (Excel and CSV) are shown in the shared import result dialog (sheet / row / column table, copy all); the API adds `error_details` / `warning_details` next to the unchanged `errors` / `warnings` strings.
+- Docker image: `HEALTHCHECK` on `GET /healthz`.
 - Scenarios: save the current value of every point as a named scenario and restore it with one click (**File > Scenarios…**; `GET /api/scenarios`, `POST /api/scenarios`, `POST /api/scenarios/{name}/restore`, `DELETE /api/scenarios/{name}`), or download / upload the values as JSON (`GET` / `POST /api/snapshot`). Scenarios are stored in `scenarios/` next to the `-c` config file (`~/.sme-modbus-sim/scenarios/` with the bundled demo config). A restore skips and lists points that do not exist, warns when the snapshot comes from another configuration (point-name fingerprint) and warns about points whose behavior will overwrite the restored value.
 - Bulk write: `POST /api/write` writes many points in one request with one event and one UI update; points that do not exist or reject their value are skipped and listed (`"atomic": true` writes nothing then). The points table has selection checkboxes and an "Apply to selected" bar that writes only the points that are selected and currently shown.
 - CSV point table: **File > Export CSV point table** (`GET /api/config/csv`, UTF-8 with BOM) and **Import CSV point table…** (`.csv` to `POST /api/config/import`, with or without BOM). Same columns and row-level errors as the Excel Points sheet; listeners, devices and simulation settings are kept from the running configuration; devices with rows get exactly those points, devices without rows keep theirs (listed in a warning).
@@ -17,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Without `-c`, every run mode (pip, source tree, Docker, Windows exe) uses `~/.sme-modbus-sim/config.yaml`, created from the bundled demo on the first run; Save no longer writes into the package / source tree. The Docker image no longer passes `-c configs/demo-site.yaml`; keep the config with `-v sme-modbus-sim:/home/sim/.sme-modbus-sim`. A previously edited bundled demo file is not migrated.
 - Live trace over the WebSocket is sent at most once per second with at most 100 entries per message; the older entries of a burst are counted in `dropped` and stay available in `GET /api/trace`.
 - A listener port or web UI port that is already in use now stops the start with one `error:` line naming the port and what to change (`listeners[].port` or `--http-port`), exit code 2, instead of a traceback (exit code 3) after the web UI URL was already printed.
 - Serial testing on one Windows PC moved from a long paragraph in the README and quick start to its own page (Getting started > Serial testing on Windows, English / Japanese / Chinese): option comparison, `serialloom-cli` steps and troubleshooting. The `port: pty` error on Windows now names SerialLoom and links to that page.

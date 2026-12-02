@@ -144,3 +144,28 @@ While at least one client is connected, `/ws` pushes the per-listener counters e
 ```
 
 `stats` has the same shape as `GET /api/stats`.
+
+## Authentication
+
+Without a token nothing changes. With `--token TOKEN` or the environment variable `SME_SIM_TOKEN` (the option wins)
+every route and `/ws` needs it, except `GET /healthz`:
+
+- scripts: `Authorization: Bearer TOKEN` (`curl -H "Authorization: Bearer $SME_SIM_TOKEN" http://HOST:8081/api/state`)
+- browser: open `http://HOST:8081/?token=TOKEN` once; the server sets an HttpOnly cookie (`sme_sim_token_<port>`)
+  and redirects to the URL without the token. Without the cookie a browser gets a small token page.
+- wrong / missing token: HTTP 401; WebSocket close 1008 (with a token set, `/ws` also needs a same-origin `Origin`).
+
+The token protects only the web UI / HTTP API port, not the Modbus listeners. Docker: `-e SME_SIM_TOKEN=...`.
+
+## Unsaved changes, undo, import errors
+
+- `GET /api/state` and the first `/ws` frame carry `dirty` (the running config differs from the file) and
+  `has_file`; `/ws` sends `{"type": "dirty", "dirty": bool}` when it changes. Config edits (device add / edit /
+  delete, Excel / CSV import, YAML apply, scan and replay apply) make it dirty, point values and scenarios do not;
+  `POST /api/config/save` clears it.
+- `DELETE /api/devices/{name}` and a successful `POST /api/config/import` answer `{"ok": true, ..., "undo": TOKEN}`.
+  `POST /api/undo/{TOKEN}` (within 120 s, once) brings the device back at its list position, or the config from
+  before the import (with its comments); point values are not restored (`"runtime_restored": false`). 404 = unknown
+  or expired token, 409 = the config changed after the import.
+- A failed import answers 400 with `errors: [str]` plus `error_details: [{sheet, row?, column?, message, path?}]`
+  (CSV errors use sheet `CSV` and the file line as `row`); warnings come with `warning_details`.

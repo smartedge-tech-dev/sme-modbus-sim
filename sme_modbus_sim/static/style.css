@@ -147,6 +147,8 @@ table.traffic { width: 100%; border-collapse: collapse; font-family: var(--mono)
 .statcard th, .statcard td { text-align: left; padding: 1px 6px; border-bottom: 1px solid var(--line); }
 .statcard td.num { text-align: right; }
 .statcard .bad { color: var(--bad); }
+.logtools { padding: 4px 18px 0; flex: none; }
+.logtools:empty { display: none; }
 .log { list-style: none; margin: 0; padding: 4px 18px 6px; overflow: auto; font-family: var(--mono); font-size: 12px; flex: 1; }
 .log li { padding: 1px 0; }
 .log .t { color: var(--muted); margin-right: 8px; }

@@ -35,10 +35,17 @@ RUN printf '#!/bin/sh\nexec python -m sme_modbus_sim "$@"\n' > /usr/local/bin/sm
     && chmod +x /usr/local/bin/sme-modbus-sim
 
 # Run as an unprivileged user (so listen on ports >= 1024: 5020, not 502)
-RUN useradd --create-home --uid 10001 sim && chown -R sim /app
+# Without -c the config is ~/.sme-modbus-sim/config.yaml (= /home/sim/.sme-modbus-sim/config.yaml), created from
+# configs/demo-site.yaml on the first start; File > Save, user templates and named scenarios live there too.
+# Mount a volume on that directory to keep them: -v sme-modbus-sim:/home/sim/.sme-modbus-sim
+RUN useradd --create-home --uid 10001 sim && mkdir -p /home/sim/.sme-modbus-sim     && chown -R sim /app /home/sim/.sme-modbus-sim
 USER sim
 
 # Web UI, Modbus TCP, Modbus RTU over TCP (demo config)
 EXPOSE 8081/tcp 5020/tcp 5021/tcp
 
-CMD ["python", "-m", "sme_modbus_sim", "run", "-c", "configs/demo-site.yaml", "--host", "0.0.0.0", "--http-port", "8081", "--no-browser"]
+# Liveness probe on the web port (GET /healthz needs no token even with SME_SIM_TOKEN set). It assumes the default
+# --http-port 8081; when you change it, override with --health-cmd or --no-healthcheck.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/healthz', timeout=4)"]
+
+CMD ["python", "-m", "sme_modbus_sim", "run", "--host", "0.0.0.0", "--http-port", "8081", "--no-browser"]

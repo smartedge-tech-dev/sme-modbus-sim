@@ -15,11 +15,12 @@ comments.
 from __future__ import annotations
 
 import csv
+import dataclasses
 import io
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from sme_sim_common.xlsx import SheetRow
+from sme_sim_common.xlsx import RowError, RowMessage, SheetRow
 
 from . import xlsx
 from .config import SimConfig
@@ -146,9 +147,20 @@ def import_csv(data: bytes, base: SimConfig) -> Tuple[Optional[SimConfig], List[
     except ValueError as e:
         errors.append(f"CSV: {e}")
         cfg = None
-    fix = lambda m: (m.replace("Points row", "CSV row")  # noqa: E731
-                     .replace("is not in the Devices sheet", "is not a configured device")
-                     .replace("Points: unknown column", "CSV: unknown column"))
+    def fix(m: str) -> str:
+        """Points-sheet wording -> CSV wording; a structured message (sme-sim-common ``RowMessage``) keeps its
+        detail (pydantic ``path``) with the sheet renamed, so ``error_details`` / ``warning_details`` match."""
+        text = (str(m).replace("Points row", "CSV row")
+                .replace("is not in the Devices sheet", "is not a configured device")
+                .replace("Points: unknown column", "CSV: unknown column"))
+        detail = getattr(m, "detail", None)
+        if not isinstance(detail, RowError):
+            return text
+        sheet = "CSV" if detail.sheet in ("", xlsx.POINTS) else detail.sheet
+        return RowMessage(text, dataclasses.replace(
+            detail, sheet=sheet, message=detail.message.replace("is not in the Devices sheet",
+                                                                "is not a configured device")))
+
     if cfg is None:
         msgs = [fix(m) for m in (errors or ["CSV: no configuration built"])]
         return None, sorted(msgs, key=_row_key)  # stable: file-level messages first, then by CSV row

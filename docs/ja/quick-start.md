@@ -55,7 +55,7 @@ Python 3.11 以上が必要です。オプション:
 | コマンド / オプション | 内容 |
 |---|---|
 | `sme-modbus-sim [run]` | シミュレーターを起動します（`run` は省略可） |
-| `-c, --config FILE` | YAML 設定ファイル（既定: `configs/demo-site.yaml`、Windows exe は `~/.sme-modbus-sim/config.yaml`） |
+| `-c, --config FILE` | YAML 設定ファイル（既定: `~/.sme-modbus-sim/config.yaml`。初回起動時に同梱デモ `configs/demo-site.yaml` から作成） |
 | `--host 0.0.0.0` | Web UI のバインドアドレス（既定はローカルホストのみ） |
 | `--http-port 8081` | Web UI のポート |
 | `--no-browser` | ブラウザを開きません |

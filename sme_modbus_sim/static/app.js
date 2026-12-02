@@ -47,6 +47,7 @@ const store = {
 
 const S = {
   snap: null,           // last snapshot
+  events: [],           // event log, oldest first (LOG_MAX)
   dev: store.get("device", null), // selected device name
   idx: new Map(),       // "device|point" -> point info
   rows: new Map(),      // point name -> <tr> of the current device
@@ -158,8 +159,7 @@ function setSnapshot(snap) {
   renderDevices();
   renderDevice();
   renderStats();
-  const ul = $("log"); ul.innerHTML = "";
-  for (const e of snap.events || []) addLog(e);
+  setLog(snap.events || []);
   if (S.trend) {
     const p = S.idx.get(`${S.trend.d}|${S.trend.k}`);
     if (p) openTrend(S.trend.d, p); else closeTrend();
@@ -700,14 +700,45 @@ async function refreshStats() {
 
 // ------------------------------------------------------------------ log / bottom pane
 
-function addLog(e) {
+// Events are kept in S.events (oldest first, at most LOG_MAX); the sme-sim-common log filter (Shell.logFilter:
+// kind check boxes + Export CSV "modbus-events-*.csv") decides which of them the list shows.
+const LOG_MAX = 500;
+let logCtl = null;   // set after Shell.init (null when the shell's logFilter feature is off)
+
+function logLi(e) {
   const li = document.createElement("li");
   const lvl = e.level || e.kind || "info";
   li.innerHTML = `<span class="t">${new Date(e.t * 1000).toLocaleTimeString()}</span><span class="k-${esc(lvl)}">[${esc(lvl)}] ${esc(e.message ?? e.text)}</span>`;
-  const ul = $("log");
-  ul.prepend(li);
-  while (ul.children.length > 500) ul.lastChild.remove();
-  $("logCount").textContent = `(${ul.children.length})`;
+  return li;
+}
+
+function logCount() {
+  const n = $("log").children.length, total = S.events.length;
+  $("logCount").textContent = n === total ? `(${n})` : `(${n}/${total})`;
+}
+
+function renderLog() {
+  const shown = logCtl ? logCtl.filter(S.events) : S.events;
+  $("log").replaceChildren(...shown.slice().reverse().map(logLi));
+  logCount();
+}
+
+function setLog(events) {
+  S.events = events.slice(-LOG_MAX);
+  if (logCtl) logCtl.update(S.events);
+  renderLog();
+}
+
+function addLog(e) {
+  S.events.push(e);
+  if (S.events.length > LOG_MAX) S.events.shift();
+  if (logCtl) logCtl.update(S.events);
+  if (!logCtl || logCtl.shows(e)) {
+    const ul = $("log");
+    ul.prepend(logLi(e));
+    while (ul.children.length > LOG_MAX) ul.lastChild.remove();
+  }
+  logCount();
 }
 
 function showTab(name) {
@@ -793,6 +824,9 @@ function download(url) {
   a.remove();
 }
 
+// Excel / CSV import: errors and warnings go to the sme-sim-common import result dialog (Shell.importResult,
+// sheet / row / column table from error_details / warning_details); a successful import offers an undo
+// (Shell.undoBar with the response's undo token: the config from before the import comes back, values do not).
 async function importXlsx(file) {
   const kind = /\.csv$/i.test(file.name || "") ? "csv" : "xlsx";
   const fd = new FormData();
@@ -802,13 +836,17 @@ async function importXlsx(file) {
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
       const d = data.detail;
-      if (d && Array.isArray(d.errors)) showErrors(t(`${kind}.errors.title`), `${d.message} — ${t("xlsx.errors.hint")}`, d.errors);
-      else toast(typeof d === "string" ? d : `HTTP ${r.status}`);
+      const res = Array.isArray(data.errors) ? data : (d && Array.isArray(d.errors) ? d : null);
+      const summary = `${t(`${kind}.errors.title`)}: ${t("xlsx.errors.hint")}`;
+      if (!(res && await Shell.importResult(res, { file: file.name, summary }))) {
+        toast(res ? `${summary} ${res.errors[0] || ""}` : (typeof d === "string" ? d : d?.message || `HTTP ${r.status}`));
+      }
       return;
     }
-    const st = await api("GET", "/api/state").catch(() => null);   // the import answers {ok, warnings}
-    Shell.toast(t(`${kind}.imported`, { n: st ? st.devices.length : "?" }), "ok");
-    if (data.warnings?.length) showErrors(t("xlsx.warnings.title"), "", data.warnings);
+    const st = await api("GET", "/api/state").catch(() => null);   // the import answers {ok, warnings, undo}
+    const msg = t(`${kind}.imported`, { n: st ? st.devices.length : "?" });
+    if (!(data.undo && Shell.undoBar(msg, data.undo, 15))) Shell.toast(msg, "ok");
+    if (data.warnings?.length) Shell.importResult(data, { file: file.name, summary: t("xlsx.warnings.title") });
   } catch (e) { toast(e.message); }
 }
 
@@ -1053,8 +1091,9 @@ async function duplicateDevice(name) {
 async function deleteDevice(name) {
   if (!confirm(t("dev.del.confirm", { name }))) return;
   try {
-    await api("DELETE", `/api/devices/${encodeURIComponent(name)}`);
-    Shell.toast(t("dev.deleted", { name }), "ok");
+    const r = await api("DELETE", `/api/devices/${encodeURIComponent(name)}`);
+    // sme-sim-common undo: the device comes back at its list position (config only; its values restart)
+    if (!(r?.undo && Shell.undoBar(t("dev.deleted", { name }), r.undo, 10))) Shell.toast(t("dev.deleted", { name }), "ok");
   } catch (e) { toast(e.message); }
 }
 
@@ -1613,6 +1652,10 @@ Shell.init({
   ],
 });
 
+logCtl = Shell.logFilter("logTools", { name: "modbus-events", onChange: renderLog,
+  row: (e) => [new Date(e.t * 1000).toISOString(), e.level || "", Shell.eventKind(e), e.message ?? e.text ?? ""] });
+if (logCtl) { logCtl.update(S.events); renderLog(); }
+
 Shell.setStatus(`
   <span class="st-clock" id="clock" title="${esc(t("common.sim.time"))}">--:--</span>
   <button type="button" class="st-run" id="runInd"><span class="st-run-lbl"></span></button>
@@ -1632,6 +1675,7 @@ function connect() {
   ws.onclose = () => { setConn(false); setTimeout(connect, 2000); };
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
+    Shell.onMessage(msg);   // sme-sim-common unsaved-changes marker: snapshot {dirty, has_file} / {"type": "dirty"}
     if (msg.type === "snapshot") setSnapshot(msg.data);
     else if (msg.type === "values") applyChanges(msg);
     else if (msg.type === "trace") { S.trDropped = (S.trDropped || 0) + (msg.dropped || 0); addTrace(msg.events || []); }

@@ -22,12 +22,13 @@ from __future__ import annotations
 
 import argparse
 import logging
-import shutil
 import sys
 from pathlib import Path
 from typing import Optional
 
 from sme_sim_common.cli import add_common_args, run_validate, run_web
+from sme_sim_common.config import default_config_path as _common_default_config_path
+from sme_sim_common.config import user_data_dir as _common_user_data_dir
 
 from . import __version__
 
@@ -55,39 +56,36 @@ EPILOG = f"""subcommands:
   run "{APP_NAME} SUBCOMMAND --help" for the options of a subcommand.
 
 notes:
-  Without -c the bundled demo config (configs/demo-site.yaml) is used; the Windows exe uses
-  ~/.{APP_NAME}/config.yaml, created from it on the first run.
+  Without -c ~/.{APP_NAME}/config.yaml is used (all run modes: pip, source, Docker, Windows exe);
+  it is created from the bundled demo config (configs/demo-site.yaml) on the first run, so File > Save
+  never writes into the installed package.
   --host / --http-port are for the web UI only. The Modbus listeners (type, host, port or serial
   device) are set in the config file under listeners:.
   On start the listeners, their unit ids and a master command line for each are printed."""
 
 
 def user_data_dir() -> Path:
-    """Per-user data directory ``~/.sme-modbus-sim``: user templates (``templates/``, unless
-    ``$SME_MODBUS_SIM_TEMPLATES`` is set) and, for the Windows executable, the default config file
-    (``config.yaml``, see :func:`default_config_path`)."""
-    return Path.home() / f".{APP_NAME}"
+    """Per-user data directory ``~/.sme-modbus-sim`` (``sme_sim_common.config.user_data_dir``): user templates
+    (``templates/``, unless ``$SME_MODBUS_SIM_TEMPLATES`` is set), the default config file (``config.yaml``, see
+    :func:`default_config_path`) and the named scenarios of that config (``scenarios/``)."""
+    return _common_user_data_dir(APP_NAME)
 
 
 def default_config_path() -> Optional[Path]:
-    """Config file used when started without ``-c``.
+    """Config file used when started without ``-c``: ``~/.sme-modbus-sim/config.yaml`` in every run mode (pip,
+    source tree, Docker, Windows exe), via ``sme_sim_common.config.default_config_path`` (sme-sim-common 1.4 B).
 
-    Windows executable (PyInstaller onefile, ``sys.frozen``): the bundled config lives in the temporary
-    extraction directory (``sys._MEIPASS``) that is deleted when the exe exits, so saving from the web UI there
-    would be lost. The default is the per-user ``~/.sme-modbus-sim/config.yaml`` instead; on the first run it is
-    created as a copy of the bundled demo config. Recordings saved next to the config file then land in the same
-    folder. Nothing is ever written below ``sys._MEIPASS``.
-
-    Everything else (pip, source tree, Docker): the bundled demo config itself, as before.
+    On the first run it is created as a copy of the bundled demo config, so File > Save never writes into the
+    package directory (site-packages, the git work tree, ``/app`` in the image or the Windows exe's temporary
+    extraction directory ``sys._MEIPASS``). An existing file is never overwritten; there is no migration.
+    ``None`` when the bundled demo is missing and no user config exists (then the simulator starts empty).
     """
-    if not getattr(sys, "frozen", False):
-        return DEFAULT_CONFIG if DEFAULT_CONFIG.exists() else None
     user = user_data_dir() / USER_CONFIG_NAME
-    if not user.exists() and DEFAULT_CONFIG.exists():
-        user.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(DEFAULT_CONFIG, user)
-        log.info("created %s from the bundled %s", user, DEFAULT_CONFIG.name)
-    return user if user.exists() else None
+    existed = user.exists()
+    path = _common_default_config_path(APP_NAME, DEFAULT_CONFIG if DEFAULT_CONFIG.exists() else None)
+    if not existed and path.exists():
+        log.info("created %s from the bundled %s", path, DEFAULT_CONFIG.name)
+    return path if path.exists() else None
 
 
 def _progress(text: str) -> None:

@@ -56,7 +56,7 @@ Python 3.11 or newer. Options:
 | Command / option | Meaning |
 |---|---|
 | `sme-modbus-sim [run]` | Start the simulator (`run` is the default) |
-| `-c, --config FILE` | YAML config (defaults to `configs/demo-site.yaml`; Windows exe: `~/.sme-modbus-sim/config.yaml`) |
+| `-c, --config FILE` | YAML config (default `~/.sme-modbus-sim/config.yaml`, created from the bundled demo `configs/demo-site.yaml` on the first run) |
 | `--host 0.0.0.0` | Web UI bind address (default localhost only) |
 | `--http-port 8081` | Web UI port |
 | `--no-browser` | Do not open the browser |

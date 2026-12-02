@@ -1,4 +1,4 @@
-"""Default config location of the Windows executable.
+"""Default config location (``~/.sme-modbus-sim/config.yaml`` in every run mode; sme-sim-common 1.4 B).
 
 A PyInstaller onefile exe runs from a temporary extraction directory (``sys._MEIPASS``) that is deleted on exit,
 so started without ``-c`` it uses the per-user ``~/.sme-modbus-sim/config.yaml`` (created from the bundled demo
@@ -107,8 +107,20 @@ def test_explicit_config_used_in_place(frozen, home, monkeypatch, tmp_path):
     assert not (home / ".sme-modbus-sim" / "config.yaml").exists(), "no user config is created when -c is given"
 
 
-def test_not_frozen_uses_bundled_demo(home, monkeypatch):
+def test_not_frozen_uses_user_config_too(home, monkeypatch):
+    """pip / source tree / Docker: same per-user default as the exe; the bundled demo is copied, never written."""
     monkeypatch.delattr(sys, "frozen", raising=False)
-    _, path = _start(monkeypatch, [])
-    assert Path(path) == cli.DEFAULT_CONFIG
-    assert not (home / ".sme-modbus-sim").exists()
+    before = cli.DEFAULT_CONFIG.read_bytes()
+    create_app = web.create_app
+    engine, path = _start(monkeypatch, [])
+    user = home / ".sme-modbus-sim" / "config.yaml"
+    assert Path(path) == user
+    assert user.read_bytes() == before
+    assert not engine.dirty
+    client = TestClient(create_app(engine, path))
+    client.put("/api/config", content=user.read_text(encoding="utf-8").replace("demo", "demo2", 1))
+    assert client.post("/api/config/save").status_code == 200
+    assert cli.DEFAULT_CONFIG.read_bytes() == before, "Save must not write into the package / source tree"
+    from sme_modbus_sim import scenarios
+
+    assert scenarios.scenarios_dir(path) == home / ".sme-modbus-sim" / "scenarios"
