@@ -8,6 +8,17 @@ python -m venv .venv
 
 `requirements-dev.txt` 会安装运行时依赖以及测试工具（pytest、httpx、pymodbus、pysunspec2、cryptography）。
 
+## 文档
+
+文档站点用 MkDocs（Material，三种语言）构建。安装所需工具后，按与 CI 相同的方式构建：
+
+```powershell
+.venv\Scripts\pip install -r requirements-docs.txt
+.venv\Scripts\python -m mkdocs build --strict
+```
+
+用 `mkdocs serve` 可以在 http://127.0.0.1:8000 实时预览。
+
 ## 截图
 
 README 和文档里的截图由脚本生成，不手工截取。修改 UI 之后，重新生成三种语言的全部截图（含动图 `live.gif`）到 `docs/assets/screenshots/`；只生成一种语言可加 `--lang en`。

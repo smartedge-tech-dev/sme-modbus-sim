@@ -8,6 +8,17 @@ python -m venv .venv
 
 `requirements-dev.txt` installs the runtime dependencies plus the test tools (pytest, httpx, pymodbus, pysunspec2, cryptography).
 
+## Docs
+
+The documentation site is built with MkDocs (Material, three languages). Install its tools and build it the way CI does:
+
+```powershell
+.venv\Scripts\pip install -r requirements-docs.txt
+.venv\Scripts\python -m mkdocs build --strict
+```
+
+Use `mkdocs serve` for a live preview at http://127.0.0.1:8000.
+
 ## Screenshots
 
 The README and docs screenshots are generated, not taken by hand. After a UI change, regenerate them all
