@@ -244,7 +244,7 @@ float32 的 1.0（0x3F800000）发送如下：
 无法确定时（例如仅来自模板的点）省略。错误一次报全：即使有字段错误，文件中其它位置的未知 `template:`、
 地址重叠、名称 / `unit_id` 重复、引用不存在的 listener 也会同时报出（这些检查在能通过校验的部分上进行）。
 
-错误按行号排序，`run` 的首行与 `validate` 相同，为 `PATH: invalid, N error(s)`。监听器冲突（相同 host:port、串口或 pty 链路）按每对冲突各报一条（`listener 't2' and 't1' share the same host:port ...`）。`initial` 超出 `min` / `max`，或换算后的 raw 值超出 datatype 范围，也会报错。
+错误按行号排序，`run` 的首行与 `validate` 相同，为 `PATH: invalid, N error(s)`。监听器冲突（相同 host:port、串口或 pty 链路）按每对冲突各报一条（`listener 't2' and 't1' share the same host:port ...`）。初始值 `value` 超出 `min` / `max`，或换算后的 raw 值超出 datatype 范围，也会报错。
 
 ```text
 site.yaml: invalid, 2 error(s)

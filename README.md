@@ -33,6 +33,8 @@ custom development is available, see [Commercial support & custom development](#
 - **Fault injection** — delays, no response, exceptions, bad CRC, disconnects and more, from the UI, REST or presets ([faults](https://smartedge-tech-dev.github.io/sme-modbus-sim/faults/)).
 - **Scan & record real devices** — a read-only scan guesses datatypes and saves a template; record polls a device into a replay CSV ([scan](https://smartedge-tech-dev.github.io/sme-modbus-sim/quick-start/#scan-and-record-a-real-device)).
 - **Live web UI** — live values over WebSocket, writes, trends, traffic log and statistics; edit devices in the UI, YAML or [Excel](https://smartedge-tech-dev.github.io/sme-modbus-sim/excel/); REST / WebSocket [API](https://smartedge-tech-dev.github.io/sme-modbus-sim/http-api/); English / Japanese / Simplified Chinese.
+- **Edit safely** — a File menu with an unsaved-changes marker, undo for device delete and imports, a per-point behavior editor, named scenarios and JSON snapshots of all point values, bulk writes to selected points, Excel and CSV point tables ([HTTP API](https://smartedge-tech-dev.github.io/sme-modbus-sim/http-api/#bulk-write-and-scenarios)).
+- **Automation-ready** — `--seed` for repeatable runs, `/healthz` and `/readyz` probes, an optional access token, `validate` with `file:line` errors, a Docker `HEALTHCHECK` and a pytest fixture ([automation](https://smartedge-tech-dev.github.io/sme-modbus-sim/automation/)).
 - **Runs anywhere** — Windows exe, multi-arch Docker (amd64 / arm64 / arm/v7) with offline archives, or `pip install`.
 
 > Not affiliated with, endorsed by, or certified by SunSpec Alliance. The `sunspec_pv_inverter` (models 1, 103, 120-123, 160) and `sunspec_meter` (models 1, 203), `sunspec_der` (models 1, 701-705) and `sunspec_battery` (models 1, 802, 803) templates are generated from the public SunSpec model definitions (Apache-2.0) and implement SunSpec Modbus models. No vendor register maps are built in; import your own privately via Excel or user-local templates.
@@ -135,9 +137,18 @@ Open http://127.0.0.1:8081/ . Python 3.11 or newer.
 | `--host 0.0.0.0` | Web UI bind address (default localhost only) |
 | `--http-port 8081` | Web UI port |
 | `--no-browser` | Do not open the browser |
+| `--browser` | Open the browser (default) |
+| `--templates-dir DIR` | User template directory (default `$SME_MODBUS_SIM_TEMPLATES` or `~/.sme-modbus-sim/templates`); a path that is not a directory prints a warning and loads no user templates |
+| `--token TOKEN` | Require this token for the web UI / HTTP API (default `$SME_SIM_TOKEN`; off when unset) |
+| `--seed N` | Seed the random behaviors and fault rules for repeatable runs (overrides `simulation.seed`) |
+| `-v, --verbose` / `--version` | Debug logging / print the version |
 | `validate [-c] CONFIG` | Check a config file, including behavior expressions, and exit (0 = valid, 2 = error) |
 | `templates` | List the device templates |
+| `scan ...` | Read-only scan of a real device into a user template (see [Scan and record a real device](https://smartedge-tech-dev.github.io/sme-modbus-sim/quick-start/#scan-and-record-a-real-device)) |
+| `record ...` | Read-only polling of a real device into a replay CSV |
 | `init [PATH] [--preset minimal\|serial\|demo] [--force]` | Write a commented starter config (default `./sme-modbus-sim.yaml`; an existing file is only replaced with `--force`) |
+
+`sme-modbus-sim SUBCOMMAND --help` lists the options of each subcommand.
 
 On start the simulator prints its Modbus listeners (address or serial device, unit id = device) and one
 copyable `modpoll` command per listener, with `0.0.0.0` shown as `127.0.0.1`. When a listener port or the web UI

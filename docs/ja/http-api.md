@@ -15,6 +15,7 @@ Web UI はこの API を利用しており、スクリプトからも呼び出�
 | GET | `/api/trace` | 直近の Modbus 要求 / 応答。クエリ: `limit`, `unit`, `fc`, `listener`, `point` |
 | GET | `/api/stats` | 要求カウンター |
 | GET | `/readyz` | 準備完了：全リスナーが running なら 200、そうでなければ 503（[自動化と CI](automation.md) 参照） |
+| GET | `/healthz` | 死活確認：Web サーバーが応答すれば 200。トークン不要 |
 | GET | `/api/version` | シミュレーターのバージョン |
 | WS | `/ws` | 値の変化、通信ログ、イベントのライブストリーム |
 
@@ -22,6 +23,13 @@ Web UI はこの API を利用しており、スクリプトからも呼び出�
 curl -X POST http://127.0.0.1:8081/api/devices/PCS-1/points/p_setpoint/write \
      -H "Content-Type: application/json" -d '{"value": 20}'
 ```
+
+ボディは `value` を持つ JSON オブジェクトです。不正なボディ（JSON として不正、オブジェクトでない、`value` がない）は
+`400` と `{"detail", "error"}` を返します。値は厳密に検査されます：`bit` / `bool` は `true` / `false`、`0` / `1`、
+文字列 `1` / `true` / `on` / `yes` と `0` / `false` / `off` / `no` のみ、`string` は文字列または数値（文字列として保存）で、
+オブジェクト・配列・`null` は不可、`enum` は datatype の範囲内の整数またはラベルで、小数は不可です。`min` / `max` や
+datatype の範囲外の値も `400` です。`POST /api/write` も各エントリに同じ検査を行います（下記「一括書き込みとシナリオ」参照）。
+`writes` がオブジェクトのリストでない場合や `atomic` が真偽値でない場合も `400` です。
 
 
 ## トレースレコード
@@ -129,7 +137,7 @@ WebSocket はトレースを最大 1 秒に 1 回、1 メッセージ最大 100 
 
 変更はすべて検証のうえ、`PUT /api/config` と同じ再読込で反映されます。実行中の設定はその場で更新されます
 （指定したキーのみ書かれ、変更のない部分のコメントとレイアウトは残ります）。ファイルへの保存は `POST /api/config/save` です。
-エラー：`404` 不明なデバイス、`409` 名前の重複、`400` 検証エラー（pydantic のエラーを `field: message` で列挙）。
+エラー：`404` 不明なデバイス、`409` 名前の重複、`400` 検証エラー（理由付き。`PUT /api/devices/{name}/config` は `PUT /api/config` と同様に各エラーの位置を `line N: path: message` で示し、`errors` と `error_details`（`path` / `line`）も返します）。
 [デバイス管理](device-management.md) を参照してください。
 
 ## 統計のプッシュ

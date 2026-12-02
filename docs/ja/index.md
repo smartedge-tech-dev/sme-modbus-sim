@@ -26,6 +26,8 @@ SME ModbusSim は無料の MIT ライセンスで、[smart-edge（智届科技�
 - **障害注入** — 遅延、無応答、例外、CRC 不正、切断などを UI・REST・プリセットから（[障害注入](faults.md)）。
 - **実機のスキャンと記録** — 読み取り専用スキャンでデータ型を推定してテンプレート化、記録でリプレイ用 CSV を作成（[スキャン](quick-start.md)）。
 - **ライブ Web UI** — WebSocket によるライブ値、書き込み、トレンド、通信ログ、統計。デバイスは UI・YAML・[Excel](excel.md) で編集。REST / WebSocket [API](http-api.md)。英語・日本語・簡体字中国語。
+- **安全に編集** — 未保存マーク付きのファイルメニュー、デバイス削除とインポートの元に戻す、点ごとの挙動エディタ、全点の値を保存する名前付きシナリオと JSON スナップショット、選択した点への一括書き込み、Excel / CSV 点表（[HTTP API](http-api.md)）。
+- **自動化に対応** — `--seed` による再現可能な実行、`/healthz` と `/readyz` のプローブ、任意のアクセストークン、`file:line` 形式のエラーを出す `validate`、Docker の `HEALTHCHECK`、pytest フィクスチャ（[自動化と CI](automation.md)）。
 - **どこでも動作** — Windows exe、マルチアーキテクチャ Docker（amd64 / arm64 / arm/v7）とオフラインアーカイブ、`pip install`。
 
 > SunSpec Alliance とは提携・推奨・認証の関係にありません。`sunspec_pv_inverter`（モデル 1, 103, 120-123, 160）、`sunspec_meter`（モデル 1, 203）、`sunspec_der`（モデル 1, 701-705）、`sunspec_battery`（モデル 1, 802, 803）テンプレートは、公開されている SunSpec モデル定義（Apache-2.0）から生成した、SunSpec Modbus モデルを実装するものです。特定メーカーのレジスタマップは内蔵していません。お手元のマップは Excel またはユーザーローカルテンプレートで非公開のまま取り込めます。

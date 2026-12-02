@@ -15,6 +15,7 @@ The web UI uses this API; you can script against it too. All routes are served o
 | GET | `/api/trace` | Recent Modbus requests / responses; query `limit`, `unit`, `fc`, `listener`, `point` |
 | GET | `/api/stats` | Request counters |
 | GET | `/readyz` | Readiness: 200 when every listener is running, else 503 (see [Automation and CI](automation.md)) |
+| GET | `/healthz` | Liveness: the web server answers; never needs the token |
 | GET | `/api/version` | Simulator version |
 | WS | `/ws` | Live stream of value changes, trace entries and events |
 
@@ -22,6 +23,14 @@ The web UI uses this API; you can script against it too. All routes are served o
 curl -X POST http://127.0.0.1:8081/api/devices/PCS-1/points/p_setpoint/write \
      -H "Content-Type: application/json" -d '{"value": 20}'
 ```
+
+The body must be a JSON object with `value`. A malformed body (invalid JSON, not an object, no `value`) answers
+`400` with `{"detail", "error"}`. Values are checked strictly: `bit` / `bool` take `true` / `false`, `0` / `1` or
+the strings `1` / `true` / `on` / `yes` and `0` / `false` / `off` / `no`; `string` takes a string or a number (stored
+as text), not an object, array or `null`; `enum` takes an integer within the datatype range or one of its labels,
+not a fraction. A value outside `min` / `max` or the datatype range is also `400`. `POST /api/write` applies the
+same checks per entry (see [Bulk write](#bulk-write-and-scenarios)); a `writes` that is not a list of objects or an
+`atomic` that is not a boolean answers `400` as well.
 
 
 ## Trace records
@@ -132,7 +141,7 @@ Changes are pushed on `/ws` as `{"type": "faults", "rules": [...]}`. See [Fault 
 Every change is validated and applied with the same reload as `PUT /api/config`; the running configuration is
 updated in place (only the keys that were set are written; comments and layout of unchanged parts are kept) and
 `POST /api/config/save` writes it to the file. Errors: `404` unknown device, `409` name already used,
-`400` validation error (the message lists each pydantic error as `field: message`). See [Device management](device-management.md).
+`400` validation error with the reason (`PUT /api/devices/{name}/config` locates each error like `PUT /api/config`: `line N: path: message`, plus `errors` and `error_details` with `path` / `line`). See [Device management](device-management.md).
 
 ## Statistics push
 

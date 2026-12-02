@@ -24,6 +24,8 @@ SME ModbusSim 免费且采用 MIT 许可，由 [smart-edge（智届科技）](ht
 - **故障注入** — 延迟、无响应、异常、错误 CRC、断连等，可通过 UI、REST 或预设注入（[故障注入](faults.md)）。
 - **扫描与录制真实设备** — 只读扫描推测数据类型并生成模板，录制把设备数据存为回放 CSV（[扫描](quick-start.md)）。
 - **实时 Web UI** — 通过 WebSocket 实时显示数值，支持写值、趋势、通信日志和统计；设备可在 UI、YAML 或 [Excel](excel.md) 中编辑；提供 REST / WebSocket [API](http-api.md)；界面支持英文、日文、简体中文。
+- **放心编辑** — 带未保存标记的文件菜单、删除设备与导入可撤销、按点编辑行为、保存全部点值的命名场景与 JSON 快照、对选中点批量写入、Excel / CSV 点表（[HTTP API](http-api.md)）。
+- **便于自动化** — `--seed` 可复现运行、`/healthz` 与 `/readyz` 探针、可选访问令牌、`validate` 输出 `file:line` 格式错误、Docker `HEALTHCHECK` 以及 pytest fixture（[自动化与 CI](automation.md)）。
 - **随处运行** — Windows exe、多架构 Docker（amd64 / arm64 / arm/v7）及离线包，或 `pip install`。
 
 > 与 SunSpec Alliance 无任何关联，未获其认可或认证。`sunspec_pv_inverter`（模型 1、103、120-123、160）、`sunspec_meter`（模型 1、203）、`sunspec_der`（模型 1、701-705）与 `sunspec_battery`（模型 1、802、803）模板由公开的 SunSpec 模型定义（Apache-2.0）生成，实现 SunSpec Modbus 模型。不内置任何厂商的寄存器表；自有厂商表可通过 Excel 或用户本地模板私下导入。

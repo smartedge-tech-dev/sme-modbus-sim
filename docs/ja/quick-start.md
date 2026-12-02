@@ -70,9 +70,18 @@ Python 3.11 以上が必要です。オプション:
 | `--host 0.0.0.0` | Web UI のバインドアドレス（既定はローカルホストのみ） |
 | `--http-port 8081` | Web UI のポート |
 | `--no-browser` | ブラウザを開きません |
+| `--browser` | ブラウザを開きます（既定） |
+| `--templates-dir DIR` | ユーザーテンプレートのディレクトリ（既定: `$SME_MODBUS_SIM_TEMPLATES` または `~/.sme-modbus-sim/templates`）。ディレクトリでないパスを指定すると警告を出し、ユーザーテンプレートは読み込みません |
+| `--token TOKEN` | Web UI / HTTP API にこのトークンを要求します（既定: `$SME_SIM_TOKEN`。未設定なら無効） |
+| `--seed N` | 乱数系の挙動と故障ルールのシードを固定し、実行を再現可能にします（`simulation.seed` より優先） |
+| `-v, --verbose` / `--version` | デバッグログ / バージョン表示 |
 | `validate [-c] CONFIG` | 設定ファイル（ビヘイビア式を含む）を検証して終了します（0 = 正常、2 = エラー） |
 | `templates` | デバイステンプレートを一覧表示します |
+| `scan ...` | 実機を読み取り専用でスキャンし、ユーザーテンプレートを作成します（[実機のスキャンと記録](quick-start.md) 参照） |
+| `record ...` | 実機を読み取り専用でポーリングし、リプレイ用 CSV に記録します |
 | `init [PATH] [--preset minimal\|serial\|demo] [--force]` | コメント付きのひな形設定ファイルを書き出します（既定 `./sme-modbus-sim.yaml`。既存ファイルは `--force` のときだけ上書き） |
+
+各サブコマンドのオプションは `sme-modbus-sim SUBCOMMAND --help` で確認できます。
 
 起動時に Modbus リスナーの一覧（アドレスまたはシリアルデバイス、ユニット ID = デバイス）と、リスナーごとに
 そのままコピーして使える `modpoll` コマンドを表示します（`0.0.0.0` は `127.0.0.1` と表示）。リスナーのポートや

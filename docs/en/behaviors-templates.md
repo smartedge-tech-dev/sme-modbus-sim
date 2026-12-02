@@ -20,7 +20,7 @@ Values written by a Modbus master or from the UI are validated against the data 
 
 ## Editing behaviors in the UI
 
-Click the **Behavior** cell of a point in the points table to open the behavior editor (an empty cell shows **+ add**). The editor has one field per parameter of the chosen type, and an **Advanced: YAML** mode for the whole spec. **Apply** changes the running configuration (the unsaved-changes marker turns on; **File > Save** writes the file). Choosing **none** removes the behavior.
+Click the **Behavior** cell of a point in the points table to open the behavior editor (an empty cell shows **+ add**). The editor has one field per parameter of the chosen type, and an **Advanced: YAML** mode for the whole spec. **Apply** changes the running configuration (the unsaved-changes marker turns on; **File > Save** writes the file). Choosing **none** removes the behavior. The Behavior cell of a `string`, `enum` or `sunspec_sf` point is read-only; hover over it to see why.
 
 | Point datatype | Behaviors |
 |---|---|
@@ -93,6 +93,8 @@ it works in numeric fields. Write literal braces as `{{` and `}}`.
 `{"name": ..., "overwrite": false}`) writes the device's expanded points as a template file into this directory,
 for example after importing a vendor register map from [Excel](excel.md). `GET /api/templates` marks each template
 with `source` (`builtin` / `user`) and, for user templates, the file `path`.
+
+A `--templates-dir` that does not exist or is not a directory prints `warning: --templates-dir PATH: not a directory, no user templates loaded` and the command continues (`run`, `validate`, `templates`, `record`); the default locations are not checked.
 
 ## SunSpec templates
 
