@@ -18,14 +18,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     # A queued macOS job is cancelled by GitHub after ~15-20 min without a runner; normal runs take ~1 min.
     timeout-minutes: 20
+    # Explicit name keeps the check names required by the main ruleset ("test (os, python)").
+    name: test (${{ matrix.os }}, ${{ matrix.python }})
+    # Tiered matrix: PRs into a version branch (release/x.y.z) run a light set (ubuntu + windows on 3.12,
+    # windows kept for the serial-port code); PRs into main, pushes to main and tags run the full 7-job set
+    # required by the main ruleset. A version is then checked in full once, at its PR to main.
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        python: ["3.11", "3.12", "3.13"]
-        include:
-          - os: macos-latest
-            python: "3.12"
+      matrix: ${{ fromJSON((github.event_name != 'pull_request' || github.base_ref == 'main') && '{"include":[{"os":"ubuntu-latest","python":"3.11"},{"os":"ubuntu-latest","python":"3.12"},{"os":"ubuntu-latest","python":"3.13"},{"os":"windows-latest","python":"3.11"},{"os":"windows-latest","python":"3.12"},{"os":"windows-latest","python":"3.13"},{"os":"macos-latest","python":"3.12"}]}' || '{"include":[{"os":"ubuntu-latest","python":"3.12"},{"os":"windows-latest","python":"3.12"}]}') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
