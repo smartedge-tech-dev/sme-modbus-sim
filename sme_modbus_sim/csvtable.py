@@ -20,7 +20,7 @@ import io
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from sme_sim_common.xlsx import RowError, RowMessage, SheetRow
+from sme_sim_common.xlsx import RowError, RowMessage, SheetRow, parse_row_error
 
 from . import xlsx
 from .config import SimConfig
@@ -68,6 +68,15 @@ def _text(kind: str, v: Any) -> str:
     return str(v)
 
 
+def _csv_message(text: str) -> RowMessage:
+    """``text`` with its ``error_details`` / ``warning_details`` item on the ``"CSV"`` sheet (issue #46)."""
+    detail = parse_row_error(text)
+    if not detail.sheet:
+        msg = detail.message
+        detail = dataclasses.replace(detail, sheet="CSV", message=msg[5:] if msg.startswith("CSV: ") else msg)
+    return RowMessage(text, detail)
+
+
 def _row_key(msg: str) -> Tuple[int, int]:
     m = re.match(r"CSV row (\d+)", msg)
     return (1, int(m.group(1))) if m else (0, 0)
@@ -105,13 +114,21 @@ def import_csv(data: bytes, base: SimConfig) -> Tuple[Optional[SimConfig], List[
     except UnicodeDecodeError as e:
         return None, [f"not UTF-8 text: {e}"]
     kinds = {h: k for h, (k, _) in xlsx.POINT_COLUMNS.items()}
+    # Each record is placed at the index of its first physical line (blank rows padded in), so a row number is
+    # the file line even after a quoted cell spanning several lines (issue #46).
+    lines: List[Tuple[int, List[str]]] = []
+    reader = csv.reader(io.StringIO(text, newline=""))
     try:
-        lines = list(csv.reader(io.StringIO(text, newline="")))
+        end = 0
+        for cells in reader:
+            lines.append((end + 1, cells))
+            end = reader.line_num
     except csv.Error as e:
         return None, [f"not a readable CSV file: {e}"]
     rows: List[Tuple[Any, ...]] = []
     header: Optional[List[str]] = None
-    for cells in lines:
+    for line_no, cells in lines:
+        rows.extend(() for _ in range(line_no - 1 - len(rows)))
         if header is None and any(c.strip() for c in cells) and not cells[0].lstrip().startswith("#"):
             header = [c.strip().lower().replace(" ", "_").replace("-", "_") for c in cells]
             rows.append(tuple(cells))
@@ -124,6 +141,17 @@ def import_csv(data: bytes, base: SimConfig) -> Tuple[Optional[SimConfig], List[
     errors: List[str] = []
     warnings: List[str] = []
     points = xlsx.SCHEMA.read_sheet(_Rows(xlsx.POINTS, rows), errors, warnings, xlsx.POINTS)
+    if not points and not errors:
+        return None, [_csv_message("CSV: no point rows (the file is empty or has only the header)")]
+    if header is not None and not errors:
+        # A missing column leaves that field unset on every imported point (no error, the running values are not
+        # kept): said in a warning instead of silently (issue #46).
+        have = {h for h in header if h}
+        missing = [c for c in xlsx.SCHEMA.sheets[xlsx.POINTS].headers
+                   if c not in have and not (c == "table" and "address" in have)]  # a Modicon address has the table
+        if missing:
+            warnings.append(f"CSV: missing column(s) {', '.join(missing)}: "
+                            f"those fields are left unset on the imported points")
     devices: List[SheetRow] = []
     for i, dev in enumerate(base.devices, 1):
         d = dev.model_dump(mode="json", exclude_unset=True, exclude_none=True)
@@ -155,7 +183,7 @@ def import_csv(data: bytes, base: SimConfig) -> Tuple[Optional[SimConfig], List[
                 .replace("Points: unknown column", "CSV: unknown column"))
         detail = getattr(m, "detail", None)
         if not isinstance(detail, RowError):
-            return text
+            return _csv_message(text)
         sheet = "CSV" if detail.sheet in ("", xlsx.POINTS) else detail.sheet
         return RowMessage(text, dataclasses.replace(
             detail, sheet=sheet, message=detail.message.replace("is not in the Devices sheet",
