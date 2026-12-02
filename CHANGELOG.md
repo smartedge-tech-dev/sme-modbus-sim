@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `--templates-dir` pointing at a missing directory or a file prints a warning (#48).
 - Undo of a device delete after another edit restores the device as written (comments, quoting, spelled-out defaults) (sme-sim-common#52).
 - Docs and packaging (#49): pip / pipx install instructions, `requirements-dev.txt` in the development guide, `pip install -e .[dev]` includes `pysunspec2`, absolute LICENSE link for PyPI, the `behavior-targets` response shapes, CSV row numbering.
+- README and docs brought up to date with the 0.4-0.6 UI and API (feature list, CLI options, undo / unsaved marker / YAML error links, strict write validation, building the docs), and all screenshots regenerated from the current UI.
 - Release process (#50): the light CI matrix applies only to PRs into `release/*`; a release tag must equal `__version__` and be on `main`; the PyPI upload runs automatically after the Windows exe and Docker images of the tag are built.
 
 ## [0.5.0] - 2026-12-02
