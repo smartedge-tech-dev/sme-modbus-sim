@@ -26,6 +26,8 @@ custom development is available, see [Commercial support & custom development](c
 - **Fault injection** — delays, no response, exceptions, bad CRC, disconnects and more, from the UI, REST or presets ([faults](faults.md)).
 - **Scan & record real devices** — a read-only scan guesses datatypes and saves a template; record polls a device into a replay CSV ([scan](quick-start.md#scan-and-record-a-real-device)).
 - **Live web UI** — live values over WebSocket, writes, trends, traffic log and statistics; edit devices in the UI, YAML or [Excel](excel.md); REST / WebSocket [API](http-api.md); English / Japanese / Simplified Chinese.
+- **Edit safely** — a File menu with an unsaved-changes marker, undo for device delete and imports, a per-point behavior editor, named scenarios and JSON snapshots of all point values, bulk writes to selected points, Excel and CSV point tables ([HTTP API](http-api.md#bulk-write-and-scenarios)).
+- **Automation-ready** — `--seed` for repeatable runs, `/healthz` and `/readyz` probes, an optional access token, `validate` with `file:line` errors, a Docker `HEALTHCHECK` and a pytest fixture ([automation](automation.md)).
 - **Runs anywhere** — Windows exe, multi-arch Docker (amd64 / arm64 / arm/v7) with offline archives, or `pip install`.
 
 > Not affiliated with, endorsed by, or certified by SunSpec Alliance. The `sunspec_pv_inverter` (models 1, 103, 120-123, 160) and `sunspec_meter` (models 1, 203), `sunspec_der` (models 1, 701-705) and `sunspec_battery` (models 1, 802, 803) templates are generated from the public SunSpec model definitions (Apache-2.0) and implement SunSpec Modbus models. No vendor register maps are built in; import your own privately via Excel or user-local templates.

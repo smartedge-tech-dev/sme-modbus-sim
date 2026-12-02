@@ -20,7 +20,7 @@
 
 ## 在界面中编辑行为
 
-在点表中点击某个点的 **行为** 单元格即可打开行为编辑器（没有行为的点显示 **+ 添加**）。编辑器按所选 type 的每个参数给出输入框，另有编辑整个 spec 的 **Advanced: YAML** 模式。**应用** 会修改运行中的配置（未保存标记亮起，写入文件用 **文件 > 保存**）；选择 **none** 即移除行为。
+在点表中点击某个点的 **行为** 单元格即可打开行为编辑器（没有行为的点显示 **+ 添加**）。编辑器按所选 type 的每个参数给出输入框，另有编辑整个 spec 的 **Advanced: YAML** 模式。**应用** 会修改运行中的配置（未保存标记亮起，写入文件用 **文件 > 保存**）；选择 **none** 即移除行为。`string`、`enum`、`sunspec_sf` 点的行为单元格是只读的，鼠标悬停可查看原因。
 
 | 点的 datatype | 可用行为 |
 |---|---|
@@ -87,6 +87,8 @@ points:                    # 与设备的 points: 相同的 schema
 设备标题栏中的 **另存为模板**（`POST /api/templates/from-device/{device}`，请求体 `{"name": ..., "overwrite": false}`）
 会把设备展开后的点作为模板文件写入该目录，例如在用 [Excel](excel.md) 导入厂商寄存器表之后。`GET /api/templates`
 为每个模板标注 `source`（`builtin` / `user`），用户模板还会给出文件 `path`。
+
+`--templates-dir` 指定的路径不存在或不是目录时，输出 `warning: --templates-dir PATH: not a directory, no user templates loaded`，命令继续执行（`run`、`validate`、`templates`、`record`）；默认位置不做检查。
 
 ## SunSpec 模板
 

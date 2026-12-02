@@ -36,6 +36,19 @@ The same operations are available over HTTP, see [HTTP API](http-api.md#device-m
 - Nullable points (SunSpec) show `—` when the value is null (not implemented); choose `—` in the drop-down or leave the
   input empty to write null.
 
+## Undo, unsaved changes and errors
+
+- **Unsaved** in the header: the running configuration differs from the config file (device add / edit / delete,
+  imports, YAML apply, behavior edits, scan / replay apply). Click it to save; leaving the page while it is shown asks
+  first. Point values and scenarios do not count as changes.
+- **Undo**: after deleting a device or an Excel / CSV import an undo bar appears for a few seconds; it brings back
+  the device at its list position, or the configuration from before the import. Point values are not restored.
+- YAML errors: when Apply in a YAML dialog fails, each error with a line number is shown as a **Line N** link; the
+  editor selects the first error line, and a click on a link jumps to that line.
+- Points table: tick the checkboxes and use **Apply to selected** to write one value to several points; only the
+  points that are selected **and** shown are written.
+- Event log: filter by **Event kinds** and download the log with **Export CSV**.
+
 ## Reserved point names
 
 Behavior expressions see the device's points by their identifier (non-word characters replaced by `_`) together

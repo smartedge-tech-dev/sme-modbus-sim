@@ -15,6 +15,7 @@ Web UI 使用的就是这套 API，你也可以用脚本调用。所有路由都
 | GET | `/api/trace` | 最近的 Modbus 请求 / 响应；查询参数 `limit`、`unit`、`fc`、`listener`、`point` |
 | GET | `/api/stats` | 请求计数 |
 | GET | `/readyz` | 就绪：所有监听器 running 时 200，否则 503（见[自动化与 CI](automation.md)） |
+| GET | `/healthz` | 存活检查：Web 服务器能应答即 200；不需要令牌 |
 | GET | `/api/version` | 模拟器版本 |
 | WS | `/ws` | 数值变化、通信记录和事件的实时推送 |
 
@@ -22,6 +23,12 @@ Web UI 使用的就是这套 API，你也可以用脚本调用。所有路由都
 curl -X POST http://127.0.0.1:8081/api/devices/PCS-1/points/p_setpoint/write \
      -H "Content-Type: application/json" -d '{"value": 20}'
 ```
+
+请求体必须是带 `value` 的 JSON 对象。格式错误的请求体（非法 JSON、不是对象、缺少 `value`）返回
+`400` 和 `{"detail", "error"}`。值按严格规则检查：`bit` / `bool` 只接受 `true` / `false`、`0` / `1` 以及字符串
+`1` / `true` / `on` / `yes` 与 `0` / `false` / `off` / `no`；`string` 接受字符串或数字（按文本保存），不接受对象、数组或 `null`；
+`enum` 接受 datatype 范围内的整数或其标签，不接受小数。超出 `min` / `max` 或 datatype 范围的值同样返回 `400`。
+`POST /api/write` 对每一项做相同检查（见下文「批量写入与场景」）；`writes` 不是对象列表或 `atomic` 不是布尔值时也返回 `400`。
 
 
 ## 流量记录
@@ -124,7 +131,7 @@ WebSocket 推送流量记录每秒最多一次、每条消息最多 100 条；�
 
 所有更改都会先校验，再以与 `PUT /api/config` 相同的方式重载生效；运行中的配置就地更新
 （只写显式设置的键，未修改部分的注释和排版保持不变），用 `POST /api/config/save` 写回文件。
-错误：`404` 设备不存在，`409` 名称已被使用，`400` 校验错误（逐条列出 pydantic 错误，格式为 `field: message`）。
+错误：`404` 设备不存在，`409` 名称已被使用，`400` 校验错误（附原因；`PUT /api/devices/{name}/config` 与 `PUT /api/config` 一样按 `line N: path: message` 定位每条错误，并返回 `errors` 和带 `path` / `line` 的 `error_details`）。
 参见 [设备管理](device-management.md)。
 
 ## 统计推送

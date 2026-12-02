@@ -29,6 +29,8 @@ SME ModbusSim 免费且采用 MIT 许可，由 [smart-edge（智届科技）](ht
 - **故障注入** — 延迟、无响应、异常、错误 CRC、断连等，可通过 UI、REST 或预设注入（[故障注入](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/faults/)）。
 - **扫描与录制真实设备** — 只读扫描推测数据类型并生成模板，录制把设备数据存为回放 CSV（[扫描](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/quick-start/)）。
 - **实时 Web UI** — 通过 WebSocket 实时显示数值，支持写值、趋势、通信日志和统计；设备可在 UI、YAML 或 [Excel](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/excel/) 中编辑；提供 REST / WebSocket [API](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/http-api/)；界面支持英文、日文、简体中文。
+- **放心编辑** — 带未保存标记的文件菜单、删除设备与导入可撤销、按点编辑行为、保存全部点值的命名场景与 JSON 快照、对选中点批量写入、Excel / CSV 点表（[HTTP API](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/http-api/)）。
+- **便于自动化** — `--seed` 可复现运行、`/healthz` 与 `/readyz` 探针、可选访问令牌、`validate` 输出 `file:line` 格式错误、Docker `HEALTHCHECK` 以及 pytest fixture（[自动化与 CI](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/automation/)）。
 - **随处运行** — Windows exe、多架构 Docker（amd64 / arm64 / arm/v7）及离线包，或 `pip install`。
 
 > 与 SunSpec Alliance 无任何关联，未获其认可或认证。`sunspec_pv_inverter`（模型 1、103、120-123、160）、`sunspec_meter`（模型 1、203）、`sunspec_der`（模型 1、701-705）与 `sunspec_battery`（模型 1、802、803）模板由公开的 SunSpec 模型定义（Apache-2.0）生成，实现 SunSpec Modbus 模型。不内置任何厂商的寄存器表；自有厂商表可通过 Excel 或用户本地模板私下导入。
@@ -125,9 +127,18 @@ python -m venv .venv
 | `--host 0.0.0.0` | Web UI 绑定地址（默认仅本机） |
 | `--http-port 8081` | Web UI 端口 |
 | `--no-browser` | 不自动打开浏览器 |
+| `--browser` | 打开浏览器（默认） |
+| `--templates-dir DIR` | 用户模板目录（默认 `$SME_MODBUS_SIM_TEMPLATES` 或 `~/.sme-modbus-sim/templates`）；指定的路径不是目录时输出警告，不加载用户模板 |
+| `--token TOKEN` | Web UI / HTTP API 需要此令牌（默认 `$SME_SIM_TOKEN`；未设置则关闭） |
+| `--seed N` | 固定随机行为与故障规则的种子，使运行可复现（优先于 `simulation.seed`） |
+| `-v, --verbose` / `--version` | 调试日志 / 显示版本 |
 | `validate [-c] CONFIG` | 校验配置文件（含行为表达式）后退出（0 = 有效，2 = 错误） |
 | `templates` | 列出设备模板 |
+| `scan ...` | 以只读方式扫描实机并生成用户模板（见[扫描与录制实机](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/quick-start/)） |
+| `record ...` | 以只读方式轮询实机并录制为回放 CSV |
 | `init [PATH] [--preset minimal\|serial\|demo] [--force]` | 生成带注释的起步配置文件（默认 `./sme-modbus-sim.yaml`；已有文件只在 `--force` 时覆盖） |
+
+各子命令的选项可用 `sme-modbus-sim SUBCOMMAND --help` 查看。
 
 启动时会打印 Modbus 监听器一览（地址或串口设备、站号 = 设备），并为每个监听器给出一条可直接复制运行的 `modpoll`
 命令（`0.0.0.0` 显示为 `127.0.0.1`）。监听器端口或 Web UI 端口已被占用时，只输出一行 `error:`，指明端口和改法
