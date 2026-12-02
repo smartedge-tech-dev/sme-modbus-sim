@@ -233,7 +233,9 @@ def test_csv_import_and_export_routes(client):
     assert r.status_code == 200 and "sme-modbus-sim-points.csv" in r.headers["content-disposition"]
     data = r.content.replace(b"D,holding,0,sp,", b"D,holding,0,sp_renamed,")
     up = client.post("/api/config/import", files={"file": ("points.csv", io.BytesIO(data), "text/csv")})
-    assert up.status_code == 200 and up.json() == {"ok": True, "warnings": []}
+    # sme-sim-common >= 1.4 adds an undo token to the import response; check only the fields this product owns.
+    body = up.json()
+    assert up.status_code == 200 and body["ok"] is True and body["warnings"] == []
     assert "sp_renamed" in client.engine.devices["D"].by_name
     bad = client.post("/api/config/import", files={"file": ("p.csv", io.BytesIO(b"device,name\nZ,q\n"), "text/csv")})
     assert bad.status_code == 400 and isinstance(bad.json()["detail"]["errors"], list)
