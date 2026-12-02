@@ -137,3 +137,26 @@ WebSocket 推送流量记录每秒最多一次、每条消息最多 100 条；�
 ```
 
 `stats` 的结构与 `GET /api/stats` 相同。
+
+## Authentication
+
+不设置令牌时行为不变。用 `--token TOKEN` 或环境变量 `SME_SIM_TOKEN`（参数优先）设置后，除 `GET /healthz`
+外的所有路由和 `/ws` 都需要令牌：
+
+- 脚本：`Authorization: Bearer TOKEN`（`curl -H "Authorization: Bearer $SME_SIM_TOKEN" http://HOST:8081/api/state`）
+- 浏览器：先打开一次 `http://HOST:8081/?token=TOKEN`，服务器设置 HttpOnly Cookie（`sme_sim_token_<port>`）并
+  重定向到不带令牌的 URL。没有 Cookie 的浏览器会看到一个简单的令牌输入页。
+- 令牌错误或缺失：HTTP 401；WebSocket 以 1008 关闭（设置令牌时 `/ws` 还要求同源的 `Origin`）。
+
+令牌只保护 Web UI / HTTP API 端口，不保护 Modbus 监听器。Docker：`-e SME_SIM_TOKEN=...`。
+
+## 未保存的修改、撤销、导入错误
+
+- `GET /api/state` 和 `/ws` 首帧带有 `dirty`（运行中的配置与文件不同）和 `has_file`；变化时 `/ws` 推送
+  `{"type": "dirty", "dirty": bool}`。配置改动（设备增删改、Excel / CSV 导入、YAML 应用、扫描 / 回放应用）会变为
+  dirty，点值和场景不会；`POST /api/config/save` 后清除。
+- `DELETE /api/devices/{name}` 和成功的 `POST /api/config/import` 返回 `{"ok": true, ..., "undo": TOKEN}`。
+  `POST /api/undo/{TOKEN}`（120 秒内、仅一次）把设备恢复到原列表位置，或恢复导入前的配置（含注释）；点值不恢复
+  （`"runtime_restored": false`）。404 = 未知或已过期，409 = 导入后配置已被修改。
+- 导入失败返回 400，带 `errors: [str]` 和 `error_details: [{sheet, row?, column?, message, path?}]`
+  （CSV 错误的 sheet 为 `CSV`，`row` 为文件行号）；警告带 `warning_details`。

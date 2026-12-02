@@ -77,6 +77,14 @@ folder to keep them with your config: `-v ./site:/app/site ... -c site/my.yaml` 
 `./site/scenarios/`. With the bundled demo config they go to `~/.sme-modbus-sim/scenarios/` inside the
 container and are lost with `--rm`.
 
+Without `-c` the simulator (pip, source, Docker and the Windows exe alike) uses `~/.sme-modbus-sim/config.yaml`,
+created from the bundled demo on the first run; **File > Save**, user templates and named scenarios stay in that
+folder and the installed package is never written. In the image that is `/home/sim/.sme-modbus-sim`: keep it with
+`-v sme-modbus-sim:/home/sim/.sme-modbus-sim`. Optional access token for the web UI / HTTP API:
+`-e SME_SIM_TOKEN=...` (open `http://HOST:8081/?token=...` once in the browser; scripts send
+`Authorization: Bearer ...`; see [HTTP API](https://smartedge-tech-dev.github.io/sme-modbus-sim/http-api/#authentication)).
+The image has a `HEALTHCHECK` on `GET /healthz` (port 8081).
+
 ### Serial RTU and RTU over TCP
 
 Serial RTU defaults to 19200 baud, 8E1 (`type: rtu`, `port: COM5` or `/dev/ttyUSB0`). RTU over TCP serves RTU frames on a TCP port, for serial gateways and masters in RTU-over-TCP mode. Serial ASCII (`type: ascii`) defaults to 19200 baud, 7E1, and drops an unfinished frame after 1 s without characters (`char_timeout`).
@@ -112,7 +120,7 @@ Open http://127.0.0.1:8081/ . Python 3.11 or newer.
 | Command / option | Meaning |
 |---|---|
 | `sme-modbus-sim [run]` | Start the simulator (`run` is the default) |
-| `-c, --config FILE` | YAML config (defaults to `configs/demo-site.yaml`; Windows exe: `~/.sme-modbus-sim/config.yaml`) |
+| `-c, --config FILE` | YAML config (default `~/.sme-modbus-sim/config.yaml`, created from the bundled demo `configs/demo-site.yaml` on the first run) |
 | `--host 0.0.0.0` | Web UI bind address (default localhost only) |
 | `--http-port 8081` | Web UI port |
 | `--no-browser` | Do not open the browser |

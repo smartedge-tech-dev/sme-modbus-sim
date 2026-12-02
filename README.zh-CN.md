@@ -68,6 +68,13 @@ docker run --rm -p 8081:8081 -p 5020:5020 -p 5021:5021 ghcr.io/smartedge-tech-de
 `-v ./site:/app/site ... -c site/my.yaml` 会保存到 `./site/scenarios/`。使用内置 demo 配置时保存在容器内的
 `~/.sme-modbus-sim/scenarios/`，`--rm` 后会丢失。
 
+不带 `-c` 启动时（pip、源码、Docker、Windows exe 一致）使用 `~/.sme-modbus-sim/config.yaml`，首次运行时由内置演示配置
+复制生成；**文件 > 保存**、用户模板和命名场景都保存在该目录，不会写入安装的包。镜像内该目录为
+`/home/sim/.sme-modbus-sim`，可用 `-v sme-modbus-sim:/home/sim/.sme-modbus-sim` 持久化。Web UI / HTTP API 的可选访问令牌：
+`-e SME_SIM_TOKEN=...`（浏览器先打开一次 `http://HOST:8081/?token=...`；脚本带 `Authorization: Bearer ...`；
+见 [HTTP API](https://smartedge-tech-dev.github.io/sme-modbus-sim/zh/http-api/#authentication)）。镜像带有
+`GET /healthz`（端口 8081）的 `HEALTHCHECK`。
+
 ### 串口 RTU 与 RTU over TCP
 
 串口 RTU 默认 19200 波特率、8E1（`type: rtu`，`port: COM5` 或 `/dev/ttyUSB0`）。RTU over TCP 在 TCP 端口上提供 RTU 帧，适用于串口网关和 RTU over TCP 模式的主站。串口 ASCII（`type: ascii`）默认 19200 波特率、7E1，1 s 内没有新字符就丢弃未完成的帧（`char_timeout`）。
@@ -103,7 +110,7 @@ python -m venv .venv
 | 命令 / 选项 | 含义 |
 |---|---|
 | `sme-modbus-sim [run]` | 启动模拟器（`run` 可省略） |
-| `-c, --config FILE` | YAML 配置文件（默认 `configs/demo-site.yaml`；Windows exe 为 `~/.sme-modbus-sim/config.yaml`） |
+| `-c, --config FILE` | YAML 配置文件（默认 `~/.sme-modbus-sim/config.yaml`，首次运行时由内置演示 `configs/demo-site.yaml` 复制生成） |
 | `--host 0.0.0.0` | Web UI 绑定地址（默认仅本机） |
 | `--http-port 8081` | Web UI 端口 |
 | `--no-browser` | 不自动打开浏览器 |

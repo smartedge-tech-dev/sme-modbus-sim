@@ -77,6 +77,14 @@ docker run --rm -p 8081:8081 -p 5020:5020 -p 5021:5021 ghcr.io/smartedge-tech-de
 `./site/scenarios/` に保存されます。同梱のデモ設定ではコンテナー内の `~/.sme-modbus-sim/scenarios/` に保存され、
 `--rm` で消えます。
 
+`-c` なしで起動すると（pip・ソース・Docker・Windows exe 共通）`~/.sme-modbus-sim/config.yaml` を使います。初回起動時に
+同梱デモから作成され、**ファイル > 保存**・ユーザーテンプレート・名前付きシナリオはこのフォルダーに保存されます
+（インストール先のパッケージには書き込みません）。イメージ内では `/home/sim/.sme-modbus-sim` なので、
+`-v sme-modbus-sim:/home/sim/.sme-modbus-sim` で永続化できます。Web UI / HTTP API のアクセストークン（任意）:
+`-e SME_SIM_TOKEN=...`（ブラウザーでは一度 `http://HOST:8081/?token=...` を開く。スクリプトは
+`Authorization: Bearer ...`。[HTTP API](https://smartedge-tech-dev.github.io/sme-modbus-sim/ja/http-api/#authentication) 参照）。
+イメージには `GET /healthz`（ポート 8081）の `HEALTHCHECK` があります。
+
 ### シリアル RTU と RTU over TCP
 
 シリアル RTU は既定で 19200 baud、8E1 です（`type: rtu`、`port: COM5` または `/dev/ttyUSB0`）。RTU over TCP は RTU フレームを TCP ポートで提供し、シリアルゲートウェイや RTU over TCP モードのマスター向けです。シリアル ASCII（`type: ascii`）は既定で 19200 baud、7E1 で、1 s 文字が届かなければ未完のフレームを破棄します（`char_timeout`）。
@@ -112,7 +120,7 @@ http://127.0.0.1:8081/ を開きます。Python 3.11 以上が必要です。
 | コマンド / オプション | 内容 |
 |---|---|
 | `sme-modbus-sim [run]` | シミュレーターを起動します（`run` は省略可） |
-| `-c, --config FILE` | YAML 設定ファイル（既定: `configs/demo-site.yaml`、Windows exe は `~/.sme-modbus-sim/config.yaml`） |
+| `-c, --config FILE` | YAML 設定ファイル（既定: `~/.sme-modbus-sim/config.yaml`。初回起動時に同梱デモ `configs/demo-site.yaml` から作成） |
 | `--host 0.0.0.0` | Web UI のバインドアドレス（既定はローカルホストのみ） |
 | `--http-port 8081` | Web UI のポート |
 | `--no-browser` | ブラウザを開きません |

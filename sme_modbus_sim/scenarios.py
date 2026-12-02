@@ -12,8 +12,9 @@ configuration warns. Restoring writes through ``Engine.set_points`` (not atomic)
 reject their value are skipped and listed; points driven by a behavior are written but listed in ``warnings``
 because the behavior overwrites them on the next tick (they are not frozen).
 
-Named scenarios are files ``<name>.json`` in :func:`scenarios_dir`: ``scenarios/`` next to the config file given
-with ``-c``; ``~/.sme-modbus-sim/scenarios/`` when the bundled demo config (or no config) is used, so nothing is
+Named scenarios are files ``<name>.json`` in :func:`scenarios_dir`: ``scenarios/`` next to the effective config file
+(the one given with ``-c``, or the default ``~/.sme-modbus-sim/config.yaml`` -> ``~/.sme-modbus-sim/scenarios/``);
+``~/.sme-modbus-sim/scenarios/`` also when a bundled demo config is given explicitly (or no config), so nothing is
 ever written below the package directory.
 """
 

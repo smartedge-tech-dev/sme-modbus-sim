@@ -55,7 +55,7 @@ python -m venv .venv
 | 命令 / 选项 | 含义 |
 |---|---|
 | `sme-modbus-sim [run]` | 启动模拟器（`run` 可省略） |
-| `-c, --config FILE` | YAML 配置文件（默认 `configs/demo-site.yaml`；Windows exe 为 `~/.sme-modbus-sim/config.yaml`） |
+| `-c, --config FILE` | YAML 配置文件（默认 `~/.sme-modbus-sim/config.yaml`，首次运行时由内置演示 `configs/demo-site.yaml` 复制生成） |
 | `--host 0.0.0.0` | Web UI 绑定地址（默认仅本机） |
 | `--http-port 8081` | Web UI 端口 |
 | `--no-browser` | 不自动打开浏览器 |

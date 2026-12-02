@@ -142,3 +142,27 @@ WebSocket はトレースを最大 1 秒に 1 回、1 メッセージ最大 100 
 ```
 
 `stats` の形式は `GET /api/stats` と同じです。
+
+## Authentication
+
+トークンを設定しなければ動作は変わりません。`--token TOKEN` または環境変数 `SME_SIM_TOKEN`（オプションが優先）を
+設定すると、`GET /healthz` を除くすべてのルートと `/ws` でトークンが必要になります。
+
+- スクリプト: `Authorization: Bearer TOKEN`（`curl -H "Authorization: Bearer $SME_SIM_TOKEN" http://HOST:8081/api/state`）
+- ブラウザー: 一度 `http://HOST:8081/?token=TOKEN` を開くと HttpOnly Cookie（`sme_sim_token_<port>`）が設定され、
+  トークンなしの URL へリダイレクトされます。Cookie がないブラウザーには簡単なトークン入力ページが表示されます。
+- トークンが誤り / なし: HTTP 401、WebSocket は close 1008（トークン設定時は `/ws` に同一オリジンの `Origin` も必要）。
+
+保護されるのは Web UI / HTTP API のポートだけで、Modbus リスナーは対象外です。Docker: `-e SME_SIM_TOKEN=...`。
+
+## 未保存の変更・元に戻す・インポートエラー
+
+- `GET /api/state` と `/ws` の最初のフレームに `dirty`（実行中の設定がファイルと異なる）と `has_file` が含まれ、
+  変化すると `/ws` が `{"type": "dirty", "dirty": bool}` を送ります。設定の変更（デバイスの追加・編集・削除、
+  Excel / CSV インポート、YAML 適用、スキャン / リプレイの適用）で dirty になり、ポイント値やシナリオでは
+  変わりません。`POST /api/config/save` で解除されます。
+- `DELETE /api/devices/{name}` と成功した `POST /api/config/import` は `{"ok": true, ..., "undo": TOKEN}` を返します。
+  `POST /api/undo/{TOKEN}`（120 秒以内・1 回限り）でデバイスを元の位置に、またはインポート前の設定（コメント付き）に
+  戻します。ポイント値は戻りません（`"runtime_restored": false`）。404 = 不明・期限切れ、409 = インポート後に設定が変更済み。
+- インポート失敗は 400 で `errors: [str]` と `error_details: [{sheet, row?, column?, message, path?}]` を返します
+  （CSV のエラーは sheet が `CSV`、`row` がファイルの行番号）。警告には `warning_details` が付きます。
