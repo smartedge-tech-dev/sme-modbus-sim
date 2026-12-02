@@ -79,6 +79,9 @@ def test_round_trip(src):
         assert expand_device(a) == expand_device(b)
     # the YAML written after an import re-parses to the same config (template overrides stay minimal)
     assert parse_text(to_yaml(back)).model_dump() == cfg.model_dump()
+    # a device without own points leaves "points" unset, so saving does not add "points: []" (issue #35)
+    for a, b in zip(cfg.devices, back.devices):
+        assert ("points" in b.model_fields_set) == ("points" in a.model_fields_set), a.name
 
 
 def test_parse_address():

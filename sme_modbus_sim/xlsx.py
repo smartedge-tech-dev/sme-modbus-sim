@@ -224,6 +224,12 @@ def _build(tables: Dict[str, List[SheetRow]], base: Optional[SimConfig], errors:
         point_rows[key] = r.row_no
         dev["points"].append(o)
 
+    # A device without own points (e.g. all from its template) leaves "points" unset, so saving after an
+    # import does not add "points: []" to the config text (issue #35).
+    for d in devices.values():
+        if not d["points"]:
+            del d["points"]
+
     if errors:
         return None
 
