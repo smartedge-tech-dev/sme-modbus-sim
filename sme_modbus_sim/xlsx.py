@@ -29,6 +29,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Tuple
 
 from pydantic import ValidationError
+from sme_sim_common.behaviors import validate_behavior
 from sme_sim_common.xlsx import CELL_LIMIT, Sheet, SheetRow, XlsxSchema, pydantic_errors, to_yaml  # noqa: F401
 
 from .config import MAX_ADDRESS, DeviceConfig, ListenerConfig, PointConfig, SimConfig
@@ -221,6 +222,13 @@ def _build(tables: Dict[str, List[SheetRow]], base: Optional[SimConfig], errors:
         except ValidationError as e:
             errors.extend(pydantic_errors(e, prefix, list(POINT_COLUMNS)))
             continue
+        if o.get("behavior") is not None:
+            # Checked here (not only when the engine applies the config) so the error names the row (issue #46).
+            try:
+                validate_behavior(o["behavior"])
+            except ValueError as e:
+                errors.append(f"{prefix}, column 'behavior': {e}")
+                continue
         point_rows[key] = r.row_no
         dev["points"].append(o)
 
@@ -233,18 +241,27 @@ def _build(tables: Dict[str, List[SheetRow]], base: Optional[SimConfig], errors:
     if errors:
         return None
 
-    def locate(msg: str) -> str:
-        """Best-effort sheet / row for a cross-row validation message."""
+    def locate(msg: str) -> Tuple[str, str]:
+        """Best-effort ``(sheet / row, suffix)`` for a cross-row validation message. A point conflict
+        (``"dev/a: ... overlaps 'b'"``) is reported on the row that comes last in the file (the added / changed
+        one), the other rows named in the suffix (issue #46)."""
         for (dname, pname), row in point_rows.items():
             if f"{dname}/{pname}:" in msg:
-                return f"Points row {row}"
+                rows = sorted({row} | {r for (d, q), r in point_rows.items() if d == dname and f"{q!r}" in msg})
+                rows = [n for n in rows if n] or [row]  # 0: rows kept from the running configuration (CSV)
+                also = f" (also row {', '.join(map(str, rows[:-1]))})" if len(rows) > 1 else ""
+                return f"Points row {rows[-1]}", also
         for dname, row in dev_rows.items():
             if f"'{dname}'" in msg or msg.startswith(f"{dname}:") or msg.startswith(f"{dname}/"):
-                return f"Devices row {row}"
+                return f"Devices row {row}", ""
         for lid, row in lsn_rows.items():
             if f"'{lid}'" in msg:
-                return f"Listeners row {row}"
-        return "workbook"
+                return f"Listeners row {row}", ""
+        return "workbook", ""
+
+    def located(msg: str) -> str:
+        where, also = locate(msg)
+        return f"{where}: {msg}{also}"
 
     for name, d in devices.items():
         try:
@@ -252,7 +269,7 @@ def _build(tables: Dict[str, List[SheetRow]], base: Optional[SimConfig], errors:
         except ValidationError as e:
             errors.extend(pydantic_errors(e, f"Devices row {dev_rows[name]}", list(DEVICE_COLUMNS)))
         except ValueError as e:
-            errors.append(f"{locate(str(e))}: {e}")
+            errors.append(located(str(e)))
     if errors:
         return None
 
@@ -265,8 +282,7 @@ def _build(tables: Dict[str, List[SheetRow]], base: Optional[SimConfig], errors:
     try:
         return SimConfig.model_validate(top)
     except ValidationError as e:
-        errors.extend(f"{locate(str(err['msg']))}: {str(err['msg']).removeprefix('Value error, ')}"
-                      for err in e.errors())
+        errors.extend(located(str(err["msg"]).removeprefix("Value error, ")) for err in e.errors())
         return None
 
 

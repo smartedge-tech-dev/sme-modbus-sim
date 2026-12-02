@@ -178,3 +178,13 @@ def test_export_overlong_cell_is_a_warning():
     assert len(warnings) == 1 and "Points row 3, column 'description'" in warnings[0]
     back, errs = import_xlsx(data, cfg)
     assert back is not None and back.devices[0].points[0].description is None, errs
+
+
+def test_import_behavior_error_names_row_and_column():
+    """Issue #46: a bad behavior is reported on its row / column at import, not only when applied."""
+    data = _wb([{"name": "M", "unit_id": 1}],
+               [{"device": "M", "name": "a", "table": "holding", "address": 0},
+                {"device": "M", "name": "b", "table": "holding", "address": 1, "behavior": "{type: nope}"}])
+    cfg, errs = import_xlsx(data)
+    assert cfg is None
+    assert len(errs) == 1 and errs[0].startswith("Points row 4, column 'behavior': unknown behavior type: 'nope'")
