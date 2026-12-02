@@ -102,6 +102,7 @@ table.points { width: 100%; border-collapse: collapse; }
 .points td.beh.edit .behname { border-bottom: 1px dashed var(--muted); }
 .points td.beh.edit .behadd { color: var(--muted); opacity: .6; }
 .points td.beh.edit:hover .behadd { opacity: 1; }
+.points td.beh.ro { cursor: help; }
 .points .raw { font-family: var(--mono); font-size: 11px; color: var(--muted); max-width: 220px; }
 .points .errmark { color: var(--bad); cursor: help; }
 .addrmode { background: none; border: 1px dashed var(--muted); color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; padding: 0 4px; }
@@ -189,6 +190,8 @@ table.traffic { width: 100%; border-collapse: collapse; font-family: var(--mono)
 /* Excel import errors / user templates */
 .errlist { max-height: 50vh; overflow: auto; margin: 0 0 8px; padding-left: 20px; }
 .errlist li { margin: 2px 0; }
+.yamlerrs { margin: 0; padding-left: 18px; }
+.yamlerrs a.errline { color: inherit; font-weight: 600; }
 .devheader .tplsave { align-self: flex-start; }
 
 /* fault injection (design 5.4) */
