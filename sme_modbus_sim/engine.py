@@ -60,6 +60,28 @@ EVENT_SIZE = 200
 QUEUE_SIZE = 1000
 STATS_INTERVAL = 2.0  # seconds
 WRAPPING_BEHAVIORS = ("counter", "pulse")
+
+# Behavior editor (sme-sim-common 1.4 F): which behavior types a point datatype takes.
+NUMERIC_DATATYPES = ("uint16", "int16", "uint32", "int32", "float32", "uint64", "int64", "float64")
+BIT_DATATYPES = ("bool", "bit")  # coils, discrete inputs, bit fields of shared registers
+BIT_BEHAVIORS = ("pulse", "expr", "follow")
+
+
+def behavior_kinds(datatype: str) -> Optional[tuple]:
+    """Behavior types the editor offers for a point datatype: ``None`` = all, ``()`` = not editable."""
+    if datatype in NUMERIC_DATATYPES:
+        return None
+    if datatype in BIT_DATATYPES:
+        return BIT_BEHAVIORS
+    return ()  # string, enum, sunspec_sf
+
+
+def _behavior_edit(datatype: str) -> Optional[str]:
+    """``"all"`` / ``"bit"`` / ``None`` (as sent in the point info for the point table)."""
+    kinds = behavior_kinds(datatype)
+    return "all" if kinds is None else ("bit" if kinds else None)
+
+
 INT_TYPES = ("uint16", "int16", "uint32", "int32", "uint64", "int64")
 FLOAT_TYPES = ("float32", "float64")
 # SunSpec "not implemented" raw values (as decoded with scale 1); float types use NaN
@@ -243,7 +265,8 @@ class PointRuntime:
                 "byte_order": self.byte_order, "word_order": self.word_order, "scale": c.scale,
                 "scale_ref": c.scale_ref, "nullable": self.nullable,
                 "offset": c.offset, "units": c.units, "access": self.access, "min": c.min, "max": c.max,
-                "labels": c.labels, "behavior": self.behavior_type, **self.status()}
+                "labels": c.labels, "behavior": self.behavior_type, "behavior_spec": c.behavior,
+                "behavior_edit": _behavior_edit(self.datatype), **self.status()}
 
 
 def _trace_hit(dev: "DeviceRuntime", p: PointRuntime, rng: RequestRange,
@@ -448,7 +471,15 @@ class Engine(BaseEngine):
         self._last = {}
 
     def dump_config(self, config: SimConfig) -> str:
-        return dump_yaml(config)
+        # A template point override (own point without ``table``) is dumped with only the keys it sets: the
+        # model defaults (scale 1.0, offset 0.0, ...) would otherwise be written out and, read back, override the
+        # template's values (e.g. a 0.1 scale) - found with the behavior editor's template overrides.
+        data = config.model_dump(exclude_none=True)
+        for dev, d in zip(config.devices, data.get("devices", [])):
+            if dev.template and d.get("points"):
+                d["points"] = [q if p.table else p.model_dump(exclude_unset=True, exclude_none=True)
+                               for p, q in zip(dev.points, d["points"])]
+        return dump_yaml(data)
 
     def _listener_addr(self, lc) -> Tuple[str, int]:
         o = self.listener_overrides.get(lc.id, {})

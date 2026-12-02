@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Behavior editor (sme-sim-common 1.4 F): click a point's Behavior cell to add, change or remove its behavior (form per parameter, or YAML); `PUT /api/devices/{device}/points/{point}/behavior`. Numeric points take every behavior, `bool` / `bit` points only `pulse`, `expr`, `follow`, `string` / `enum` / `sunspec_sf` points none (also enforced for direct REST calls: 400 with the reason). On a template device the edit is stored as a point override on that device; the template is not changed. Applying sets the unsaved-changes marker.
 - sme-sim-common 1.4: the dependency floor is now `sme-sim-common[xlsx]>=1.4,<2`.
 - Optional access token for the web UI / HTTP API / `/ws`: `--token TOKEN` or `SME_SIM_TOKEN` (Bearer header, or `/?token=` once in the browser for a cookie); `GET /healthz` stays open. Without a token nothing changes (#22).
 - Unsaved-changes marker in the header (shared shell): config edits, imports and scan / replay apply make the config dirty, point values and scenarios do not; Save clears it, and leaving the page while dirty asks first.
@@ -29,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A listener port or web UI port that is already in use now stops the start with one `error:` line naming the port and what to change (`listeners[].port` or `--http-port`), exit code 2, instead of a traceback (exit code 3) after the web UI URL was already printed.
 - Serial testing on one Windows PC moved from a long paragraph in the README and quick start to its own page (Getting started > Serial testing on Windows, English / Japanese / Chinese): option comparison, `serialloom-cli` steps and troubleshooting. The `port: pty` error on Windows now names SerialLoom and links to that page.
 - `--help` lists all transports (TCP, UDP, TLS, RTU over TCP, serial RTU / ASCII) and every subcommand, and explains that `--host` / `--http-port` are for the web UI while the Modbus ports are set under `listeners:`.
+
+### Fixed
+
+- Template point overrides (own points without `table`) are written back with only the keys they set: the model defaults (`scale: 1.0`, `offset: 0.0`) were written too and, read back, replaced the template's scale/offset (e.g. after attaching a recorded replay).
 
 ## [0.3.5] - 2026-12-01
 

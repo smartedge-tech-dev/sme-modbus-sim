@@ -169,3 +169,13 @@ The token protects only the web UI / HTTP API port, not the Modbus listeners. Do
   or expired token, 409 = the config changed after the import.
 - A failed import answers 400 with `errors: [str]` plus `error_details: [{sheet, row?, column?, message, path?}]`
   (CSV errors use sheet `CSV` and the file line as `row`); warnings come with `warning_details`.
+
+## Behavior editor
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/behaviors` | Behavior types and their parameters (`{"types": [...], "editable": true}`) |
+| `PUT` | `/api/devices/{device}/points/{point}/behavior` | Set a point's behavior: `{"behavior": {...}}`, `{"behavior": null}` (remove) or `{"yaml": "type: sine
+..."}` |
+
+The spec is checked against the parameter schema, then against the point datatype (numeric: every type; `bool` / `bit`: `pulse`, `expr`, `follow`; `string` / `enum` / `sunspec_sf`: refused). A refused call answers 400 with the reason in `detail`, an unknown device or point 404. The change is applied like a device edit (running configuration + reload, unsaved-changes marker on; **File > Save** writes the file). On a template device it is stored as a point override on that device (`"override": true` in the answer). Each point in the snapshot carries `behavior_spec` (the full spec) and `behavior_edit` (`"all"`, `"bit"` or `null`).

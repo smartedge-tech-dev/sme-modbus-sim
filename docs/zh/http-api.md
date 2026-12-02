@@ -160,3 +160,13 @@ WebSocket 推送流量记录每秒最多一次、每条消息最多 100 条；�
   （`"runtime_restored": false`）。404 = 未知或已过期，409 = 导入后配置已被修改。
 - 导入失败返回 400，带 `errors: [str]` 和 `error_details: [{sheet, row?, column?, message, path?}]`
   （CSV 错误的 sheet 为 `CSV`，`row` 为文件行号）；警告带 `warning_details`。
+
+## 行为编辑器
+
+| Method | Path | 说明 |
+|---|---|---|
+| `GET` | `/api/behaviors` | 行为 type 及其参数（`{"types": [...], "editable": true}`） |
+| `PUT` | `/api/devices/{device}/points/{point}/behavior` | 设置点的行为：`{"behavior": {...}}`、`{"behavior": null}`（移除）或 `{"yaml": "type: sine
+..."}` |
+
+spec 先按参数 schema 校验，再按点的 datatype 校验（数值型：全部 type；`bool` / `bit`：`pulse`、`expr`、`follow`；`string` / `enum` / `sunspec_sf`：拒绝）。被拒绝时返回 400，原因在 `detail`；未知设备或点返回 404。修改与设备编辑相同：写入运行中配置并重载（未保存标记亮起，写文件用 **文件 > 保存**）；模板设备上作为该设备的点覆盖保存（响应中 `"override": true`）。快照中每个点带 `behavior_spec`（完整 spec）和 `behavior_edit`（`"all"`、`"bit"` 或 `null`）。

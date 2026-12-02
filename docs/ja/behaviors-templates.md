@@ -18,6 +18,33 @@
 
 Modbus マスターや UI から書き込まれた値は、データ型、`min` / `max`、`access` に照らして検証されます。
 
+## UI での挙動の編集
+
+点一覧で点の **挙動** セルをクリックすると挙動エディタが開きます（挙動のない点は **＋追加** と表示）。選んだ type のパラメータごとの入力欄と、spec 全体を編集する **Advanced: YAML** モードがあります。**適用** で実行中の構成が変わり（未保存マークが点灯、ファイルへの書き込みは **ファイル > 保存**）、**none** を選ぶと挙動を外します。
+
+| 点の datatype | 使える挙動 |
+|---|---|
+| `uint16` / `int16` / `uint32` / `int32` / `uint64` / `int64` / `float32` / `float64`（scale 付きも） | すべて |
+| `bool`（コイル・ディスクリート入力）、`bit`（共有レジスタのビット） | `pulse`、`expr`、`follow` |
+| `string`、`enum`、`sunspec_sf` | 編集不可（セルは表示のみ） |
+
+同じ規則が `PUT /api/devices/{device}/points/{point}/behavior`（[HTTP API](http-api.md) 参照）にも適用され、違反する呼び出しは 400 と理由で拒否されます。
+
+テンプレートから作ったデバイスでは、編集してもテンプレート自体は変わらず、そのデバイスの点オーバーライドとして保存されます。
+
+```yaml
+- name: env-1
+  unit_id: 3
+  template: env_sensor
+  points:
+    - name: temperature
+      behavior: {type: random, min: 18, max: 26}
+    - name: humidity
+      behavior: {type: none}   # このデバイスではテンプレートの挙動を外す
+```
+
+挙動の編集は元に戻すバーの対象外です。エディタを開き直して戻してください。
+
 ## テンプレート
 
 テンプレートはデバイスのポイントをアドレスの自動割り当て付きで生成し、`params` によってデバイス同士を連携させます

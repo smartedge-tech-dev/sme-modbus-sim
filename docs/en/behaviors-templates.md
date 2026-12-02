@@ -18,6 +18,33 @@ A point with a `behavior` is updated every tick; others keep the value that was 
 
 Values written by a Modbus master or from the UI are validated against the data type, `min` / `max` and `access`.
 
+## Editing behaviors in the UI
+
+Click the **Behavior** cell of a point in the points table to open the behavior editor (an empty cell shows **+ add**). The editor has one field per parameter of the chosen type, and an **Advanced: YAML** mode for the whole spec. **Apply** changes the running configuration (the unsaved-changes marker turns on; **File > Save** writes the file). Choosing **none** removes the behavior.
+
+| Point datatype | Behaviors |
+|---|---|
+| `uint16` / `int16` / `uint32` / `int32` / `uint64` / `int64` / `float32` / `float64` (scaled too) | all |
+| `bool` (coils, discrete inputs), `bit` (bit fields of a shared register) | `pulse`, `expr`, `follow` |
+| `string`, `enum`, `sunspec_sf` | not editable (the cell is read-only) |
+
+The same rules apply to `PUT /api/devices/{device}/points/{point}/behavior` (see [HTTP API](http-api.md)): a call that breaks them is refused with 400 and the reason.
+
+On a device made from a template the edit never changes the template: it is stored as a point override on that device, e.g.
+
+```yaml
+- name: env-1
+  unit_id: 3
+  template: env_sensor
+  points:
+    - name: temperature
+      behavior: {type: random, min: 18, max: 26}
+    - name: humidity
+      behavior: {type: none}   # the template's behavior removed on this device
+```
+
+Edits are not undoable from the undo bar: re-open the editor to change it back.
+
 ## Templates
 
 A template generates a device's points, with addresses allocated automatically, and couples devices through

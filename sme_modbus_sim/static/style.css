@@ -98,6 +98,10 @@ table.points { width: 100%; border-collapse: collapse; }
 .points .val .lbl { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
 .points .val input { width: 110px; font: inherit; text-align: right; }
 .points .val .editable { border-bottom: 1px dashed var(--muted); cursor: text; }
+.points td.beh.edit { cursor: pointer; }
+.points td.beh.edit .behname { border-bottom: 1px dashed var(--muted); }
+.points td.beh.edit .behadd { color: var(--muted); opacity: .6; }
+.points td.beh.edit:hover .behadd { opacity: 1; }
 .points .raw { font-family: var(--mono); font-size: 11px; color: var(--muted); max-width: 220px; }
 .points .errmark { color: var(--bad); cursor: help; }
 .addrmode { background: none; border: 1px dashed var(--muted); color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; padding: 0 4px; }
