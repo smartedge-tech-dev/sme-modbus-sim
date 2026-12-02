@@ -54,8 +54,9 @@ with a `.csv` file) handle the **Points** sheet as one text file that diffs well
 - Same columns as the Points sheet (`device` first); a header row is required; rows whose first cell starts with
   `#` are comments.
 - Listeners, devices and the simulation settings are not in the CSV: an import keeps those of the running
-  configuration and **replaces the points of every configured device** with the rows of the file (a device without
-  rows keeps no own points / template overrides). A `device` that is not configured is an error.
+  configuration. A device that has rows in the file gets exactly those points (its own points / template overrides
+  are replaced); a device without any row **keeps its points unchanged** and is listed in a warning, so a CSV of
+  one device does not touch the others. A `device` that is not configured is an error.
 - Export is UTF-8 with BOM (Excel opens it without garbled characters); import accepts UTF-8 with or without BOM.
 - As in Excel, numeric cells are numbers and a leading apostrophe keeps a cell as text: `'40001` is a Modicon
   address (holding 0), while `40001` is the 0-based address 40001; a string value such as `'0123` keeps its zero.

@@ -204,9 +204,11 @@ def test_csv_text_cells_and_modicon():
             "D,holding,40011,big,,,\r\n"
             "D,holding,20,s,string,2,'0123\r\n"
             "E,coil,0,c,,,TRUE\r\n")
-    cfg, errs = import_csv(text.encode("utf-8"), base)
-    assert cfg is not None, errs
+    cfg, warns = import_csv(text.encode("utf-8"), base)
+    assert cfg is not None, warns
+    assert warns == []
     pts = {(d.name, p.name): p for d in cfg.devices for p in d.points}
+    assert set(pts) == {("D", "h"), ("D", "big"), ("D", "s"), ("E", "c")}  # listed devices: replaced
     assert (pts[("D", "h")].table, pts[("D", "h")].address) == ("holding", 10)
     assert pts[("D", "big")].address == 40011
     assert pts[("D", "s")].value == "0123" and pts[("E", "c")].value is True
@@ -236,3 +238,20 @@ def test_csv_import_and_export_routes(client):
     bad = client.post("/api/config/import", files={"file": ("p.csv", io.BytesIO(b"device,name\nZ,q\n"), "text/csv")})
     assert bad.status_code == 400 and isinstance(bad.json()["detail"]["errors"], list)
     assert all(isinstance(e, str) for e in bad.json()["detail"]["errors"])
+
+
+def test_csv_devices_without_rows_keep_their_points():
+    base = parse_text(CONFIG)
+    only_e = b"device,table,address,name,value\nE,holding,0,x,5\nE,holding,1,y,6\n"
+    cfg, warns = import_csv(only_e, base)
+    assert cfg is not None, warns
+    assert warns == ["device(s) not in the CSV, points kept unchanged: D"]
+    assert cfg.devices[0].model_dump() == base.devices[0].model_dump()  # D untouched
+    assert [(p.name, p.value) for p in cfg.devices[1].points] == [("x", 5), ("y", 6)]  # E replaced
+
+
+def test_csv_route_warns_about_kept_devices(client):
+    up = client.post("/api/config/import", files={"file": ("e.csv", io.BytesIO(b"device,table,address,name\nE,holding,3,z\n"),
+                                                           "text/csv")})
+    assert up.status_code == 200 and up.json()["warnings"] == ["device(s) not in the CSV, points kept unchanged: D"]
+    assert "sp" in client.engine.devices["D"].by_name and set(client.engine.devices["E"].by_name) == {"z"}

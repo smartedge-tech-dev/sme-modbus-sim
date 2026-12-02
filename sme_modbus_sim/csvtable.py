@@ -2,9 +2,9 @@
 
 Same columns, converters, Modicon address handling and row checks as the Excel import (``xlsx.POINT_COLUMNS``,
 ``xlsx._build``); only reading / writing the cells differs. Listeners, devices and the simulation settings are
-not in the CSV: an import keeps those of the running configuration and **replaces the points of every
-configured device** with the CSV rows (a device without rows keeps no own points / template overrides). A
-``device`` that is not configured is an error.
+not in the CSV: an import keeps those of the running configuration. A device with rows in the CSV gets exactly
+those points (own points / template overrides replaced); a device without any row keeps its points unchanged
+and is named in a warning. A ``device`` that is not configured is an error.
 
 Export is UTF-8 with BOM (Excel opens it without mojibake); import accepts UTF-8 with or without BOM. Like in
 Excel, numeric-looking cells are read as numbers; a leading apostrophe keeps a cell as text (``'40001`` is the
@@ -124,6 +124,15 @@ def import_csv(data: bytes, base: SimConfig) -> Tuple[Optional[SimConfig], List[
         d.pop("points", None)
         d = {"name": dev.name, "unit_id": dev.unit_id, **d}
         devices.append(SheetRow(i, d, dict(d)))
+    # Devices without any row in the CSV keep their points unchanged: their current rows are added as-is.
+    named = {r.values.get("device") for r in points}
+    kept = [dev.name for dev in base.devices if dev.name not in named and dev.points]  # nothing to keep otherwise
+    for d in xlsx._export_rows(base)[xlsx.POINTS]:
+        if d["device"] in kept:
+            v = dict(d)
+            if "address" in v:
+                v["address"] = (v["address"], None)  # parse_address result shape
+            points.append(SheetRow(0, v, dict(d)))
     tables: Dict[str, List[SheetRow]] = {xlsx.LISTENERS: [], xlsx.DEVICES: devices, xlsx.POINTS: points}
     try:
         cfg = xlsx._build(tables, base, errors, warnings)  # also run after cell errors (all rows reported)
@@ -137,6 +146,8 @@ def import_csv(data: bytes, base: SimConfig) -> Tuple[Optional[SimConfig], List[
                      .replace("Points: unknown column", "CSV: unknown column"))
     if cfg is None:
         return None, [fix(m) for m in (errors or ["CSV: no configuration built"])]
+    if kept:
+        warnings.append(f"device(s) not in the CSV, points kept unchanged: {', '.join(kept)}")
     return cfg, [fix(m) for m in warnings]
 
 
