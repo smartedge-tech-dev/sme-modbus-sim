@@ -64,6 +64,9 @@ docker run --rm -p 8081:8081 -p 5020:5020 -p 5021:5021 ghcr.io/smartedge-tech-de
 ```
 
 镜像提供 `linux/amd64`、`linux/arm64` 和 `linux/arm/v7`。每个发布版本都附带离线镜像包（`docker load -i`）。使用本地时间请加 `-e TZ=Asia/Tokyo`（默认 UTC）。使用自己的配置：`-v ./my.yaml:/app/configs/my.yaml ... -c configs/my.yaml`。
+命名场景（**文件 > 场景…**）保存在配置文件所在目录的 `scenarios/` 下，因此请挂载一个可写目录，让场景随配置一起持久化：
+`-v ./site:/app/site ... -c site/my.yaml` 会保存到 `./site/scenarios/`。使用内置 demo 配置时保存在容器内的
+`~/.sme-modbus-sim/scenarios/`，`--rm` 后会丢失。
 
 ### 串口 RTU 与 RTU over TCP
 

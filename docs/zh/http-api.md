@@ -55,8 +55,47 @@ WebSocket 推送流量记录每秒最多一次、每条消息最多 100 条；�
 | `GET` | `/api/config/xlsx` | 以 `.xlsx` 获取运行中的配置 |
 | `GET` | `/api/config/xlsx-template` | 空白工作簿 |
 | `POST` | `/api/config/import` | 导入工作簿（multipart `file`）；出错时返回 `400` 与错误列表 |
+| `GET` | `/api/config/csv` | 以 CSV 导出当前配置的点（UTF-8 带 BOM）。`/api/config/import` 也接受 `.csv` |
 | `POST` | `/api/templates/reload` | 重新加载用户模板目录；返回 `loaded` 与按文件的 `errors` |
 | `POST` | `/api/templates/from-device/{device}` | 将设备展开后的点另存为用户模板（`{"name", "overwrite"}`）；已存在时返回 `409` |
+
+## 批量写入与场景
+
+| Method | Path | 说明 |
+|---|---|---|
+| `POST` | `/api/write` | 一次写入多个点：`{"writes": [{"device", "point", "value"}, ...], "atomic": false}` |
+| `GET` | `/api/snapshot` | 所有点的当前值（`?download=true`：作为 `.json` 附件下载） |
+| `POST` | `/api/snapshot` | 恢复快照（`GET /api/snapshot` 返回的 JSON） |
+| `GET` | `/api/scenarios` | 命名场景列表：`{"dir", "fingerprint", "scenarios": [{"name", "created", "points", "fingerprint", "matches"}]}` |
+| `POST` | `/api/scenarios` | 把当前值保存为 `{"name"}`（`"overwrite": true` 覆盖；`"snapshot": {...}` 则保存上传的快照）；已存在时 `409` |
+| `GET` | `/api/scenarios/{name}` | 已保存的快照（`?download=true`：下载为 `{name}.json`） |
+| `POST` | `/api/scenarios/{name}/restore` | 恢复命名场景 |
+| `DELETE` | `/api/scenarios/{name}` | 删除命名场景 |
+
+**批量写入**对每个值做与单点写入相同的检查（min / max 与数据类型范围；不检查 `access`），并一次性写入所有通过的点
+（日志里一条事件，UI 刷新一次）。不存在的点或值被拒绝的点不写入，列在 `skipped` 中
+（`{"applied": [{"device", "point", "value"}], "skipped": [{"device", "point", "reason"}]}`）。
+`"atomic": true` 时只要有一项会被跳过就一个都不写，返回 `400` 和 `{"detail": {"message", "errors": [...]}}`。
+只会修改请求中列出的点；Web UI 只发送“已选中**且**当前显示”的点（被筛选隐藏或属于其他设备的已选点不会被写入）。
+
+**快照 / 场景**是运行时状态，不写入配置文件：
+
+```json
+{"version": 1, "name": "full-load", "created": "2026-12-02T10:00:00+00:00", "fingerprint": "3f9c0a1b2c3d4e5f",
+ "values": {"PCS-1": {"p_setpoint": 12.5, "mode": 2}}, "behaviors": {"PCS-1": {"soc": "random_walk"}}}
+```
+
+值与 `GET /api/state` 的表示一致（`enum` 为数值，NaN / 未实现为 `null`）。恢复按点写入（同一寄存器的 bit 互不影响，
+先写 `sunspec_sf` 点），返回 `{"applied": N, "skipped": [{"device", "point", "reason"}], "warnings": [...]}`：
+
+- 当前配置中不存在的点、或值被拒绝的点会被跳过并列出；
+- `fingerprint` 是所有 `device/point` 名的哈希：不一致时警告快照来自其他配置（能对上的点照常恢复）；
+- 由行为（behavior）驱动的点也会恢复，但会警告下一个 tick 将被行为覆盖（不会冻结；需要保持值请用 `freeze` 故障规则）。
+
+命名场景保存为 `-c` 指定的配置文件所在目录下 `scenarios/` 中的 `<name>.json`（名称为 `A-Z a-z 0-9 . _ -` 的
+1〜64 个字符）。使用内置 demo 配置时保存到 `~/.sme-modbus-sim/scenarios/`，绝不写入安装目录；Windows exe 默认的
+`~/.sme-modbus-sim/config.yaml` 也使用该目录。Web UI 的 **文件 > 场景…** 可以选择场景一键恢复、保存当前值、
+下载 / 上传 JSON。
 
 ## 故障注入
 

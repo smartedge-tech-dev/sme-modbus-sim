@@ -253,3 +253,10 @@ table.traffic { width: 100%; border-collapse: collapse; font-family: var(--mono)
 @media (max-width: 640px) { .jbapply { grid-template-columns: 1fr; } }
 .dlgbtns .btn[hidden] { display: none; }
 .scprev th, .scprev td:not(.why) { white-space: nowrap; }
+
+/* bulk write / point selection (issue #21) */
+.points .pick { width: 1.8em; padding-left: 6px; padding-right: 2px; cursor: default; }
+.bulkbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.bulkbar input[type=text] { width: 10em; }
+.dlgbtns.left { justify-content: flex-start; }
+#scnList { width: 100%; min-width: 18em; }

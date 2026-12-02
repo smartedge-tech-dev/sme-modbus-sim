@@ -46,6 +46,22 @@ running simulator is unchanged and a dialog lists every error with its sheet, ro
 3. Select the device and press **Save as template** in the device header: its points are saved as a
    [user template](behaviors-templates.md#user-local-templates) and can be reused with `template:`.
 
+## CSV point table
+
+**File > Export CSV point table** / **Import CSV point table…** (`GET /api/config/csv`, `POST /api/config/import`
+with a `.csv` file) handle the **Points** sheet as one text file that diffs well in git and is easy to generate:
+
+- Same columns as the Points sheet (`device` first); a header row is required; rows whose first cell starts with
+  `#` are comments.
+- Listeners, devices and the simulation settings are not in the CSV: an import keeps those of the running
+  configuration. A device that has rows in the file gets exactly those points (its own points / template overrides
+  are replaced); a device without any row **keeps its points unchanged** and is listed in a warning, so a CSV of
+  one device does not touch the others. A `device` that is not configured is an error.
+- Export is UTF-8 with BOM (Excel opens it without garbled characters); import accepts UTF-8 with or without BOM.
+- As in Excel, numeric cells are numbers and a leading apostrophe keeps a cell as text: `'40001` is a Modicon
+  address (holding 0), while `40001` is the 0-based address 40001; a string value such as `'0123` keeps its zero.
+- Errors name the CSV row (line number) and column, like the Excel import; nothing is applied when there is an error.
+
 ## HTTP API
 
 | Method | Path | Description |

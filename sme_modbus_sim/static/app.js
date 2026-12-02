@@ -52,6 +52,7 @@ const S = {
   rows: new Map(),      // point name -> <tr> of the current device
   trend: null,          // {d, k, p, data: [[t, v]]}
   filter: "",
+  sel: new Set(),       // selected points "device|point" (bulk write acts on the selected AND shown ones)
   addr: ADDR_MODES.includes(store.get("addr", "")) ? store.get("addr") : "zero",
   editing: null,        // point name being edited inline
   stats: {},
@@ -244,7 +245,7 @@ function renderDevice() {
   tb.innerHTML = "";
   S.rows.clear();
   $("addrMode").textContent = t(`addr.${S.addr}.short`);
-  if (!d) { $("devHeader").innerHTML = `<div class="empty">${esc(t("dev.none"))}</div>`; return; }
+  if (!d) { $("devHeader").innerHTML = `<div class="empty">${esc(t("dev.none"))}</div>`; renderBulk(); return; }
   $("devHeader").innerHTML = `<h2>${esc(d.name)}</h2>
     ${d.description ? `<span class="meta">${esc(d.description)}</span>` : ""}
     <span class="meta">${esc(t("dev.meta", { unit: d.unit_id, tpl: d.template || t("dev.custom"), lsn: (d.listeners || []).join(", "),
@@ -265,18 +266,77 @@ function renderDevice() {
     tr.dataset.k = p.name;
     if (S.trend && S.trend.d === d.name && S.trend.k === p.name) tr.classList.add("sel");
     tr.innerHTML = rowHtml(p);
-    tr.onclick = (e) => { if (!e.target.closest(".val")) openTrend(d.name, p); };
+    tr.onclick = (e) => { if (!e.target.closest(".val") && !e.target.closest(".pick")) openTrend(d.name, p); };
     tr.querySelector(".val").onclick = (e) => { e.stopPropagation(); startEdit(d.name, p.name); };
     tb.appendChild(tr);
     S.rows.set(p.name, tr);
   }
+  renderBulk();
 }
+
+// ------------------------------------------------------------------ bulk write (issue #21)
+
+// Points that are selected AND currently shown (device selected, not filtered out). Only these are written:
+// a selection hidden by the filter or on another device is never touched.
+function bulkTargets() {
+  return [...S.rows.keys()].filter((n) => S.sel.has(`${S.dev}|${n}`));
+}
+
+function renderBulk() {
+  const shown = [...S.rows.keys()];
+  const targets = bulkTargets();
+  $("bulkBar").hidden = S.sel.size === 0;
+  $("bulkInfo").textContent = t("bulk.info", { n: targets.length });
+  const hidden = S.sel.size - targets.length;
+  $("bulkHidden").textContent = hidden > 0 ? t("bulk.hidden", { n: hidden }) : "";
+  $("bulkApply").disabled = targets.length === 0;
+  $("bulkValue").placeholder = t("bulk.value");
+  $("ptAll").checked = shown.length > 0 && targets.length === shown.length;
+  $("ptAll").indeterminate = targets.length > 0 && targets.length < shown.length;
+}
+
+function bulkValue(text) {
+  const s = text.trim();
+  try { return JSON.parse(s); } catch { return s; }   // 12.5 / true / null / "text" -> JSON; anything else as text
+}
+
+async function bulkApply() {
+  const targets = bulkTargets();
+  if (!targets.length) { toast(t("bulk.none")); return; }
+  const value = bulkValue($("bulkValue").value);
+  try {
+    const r = await api("POST", "/api/write", { writes: targets.map((point) => ({ device: S.dev, point, value })) });
+    Shell.toast(t("bulk.ok", { n: r.applied.length }), "ok");
+    if (r.skipped.length) showErrors(t("bulk.skipped.title"), "", r.skipped.map((s) => `${s.device}/${s.point}: ${s.reason}`));
+  } catch (e) { toast(e.message); }
+}
+
+$("points").addEventListener("change", (e) => {
+  if (!e.target.classList.contains("pick")) return;
+  const k = `${S.dev}|${e.target.closest("tr").dataset.k}`;
+  if (e.target.checked) S.sel.add(k); else S.sel.delete(k);
+  renderBulk();
+});
+$("ptAll").onchange = (e) => {
+  for (const n of S.rows.keys()) { if (e.target.checked) S.sel.add(`${S.dev}|${n}`); else S.sel.delete(`${S.dev}|${n}`); }
+  for (const c of $("points").querySelectorAll("input.pick")) c.checked = e.target.checked;
+  renderBulk();
+};
+$("bulkApply").onclick = bulkApply;
+$("bulkValue").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); bulkApply(); } };
+$("bulkClear").onclick = () => {
+  S.sel.clear();
+  for (const c of $("points").querySelectorAll("input.pick")) c.checked = false;
+  renderBulk();
+};
 
 function rowHtml(p) {
   const regs = p.registers > 1 ? ` <small class="muted">×${p.registers}</small>` : "";
   const bitn = p.bit != null ? ` <small class="muted">.${p.bit}</small>` : "";
   const err = p.error ? ` <span class="errmark" title="${esc(p.error)}">⚠</span>` : "";
-  return `<td class="nm">${esc(p.name)}${err}${p.description ? `<small>${esc(p.description)}</small>` : ""}</td>
+  const picked = S.sel.has(`${S.dev}|${p.name}`) ? " checked" : "";
+  return `<td class="pick"><input type="checkbox" class="pick"${picked} aria-label="${esc(p.name)}"></td>
+    <td class="nm">${esc(p.name)}${err}${p.description ? `<small>${esc(p.description)}</small>` : ""}</td>
     <td class="tb">${esc(t(`table.${p.table}`))}</td>
     <td class="num mono">${fmtAddr(p)}${bitn}${regs}</td>
     <td class="mono nw">${esc(p.datatype)}${p.count > 1 ? `[${p.count}]` : ""}</td>
@@ -734,6 +794,7 @@ function download(url) {
 }
 
 async function importXlsx(file) {
+  const kind = /\.csv$/i.test(file.name || "") ? "csv" : "xlsx";
   const fd = new FormData();
   fd.append("file", file);
   try {
@@ -741,15 +802,128 @@ async function importXlsx(file) {
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
       const d = data.detail;
-      if (d && Array.isArray(d.errors)) showErrors(t("xlsx.errors.title"), `${d.message} — ${t("xlsx.errors.hint")}`, d.errors);
+      if (d && Array.isArray(d.errors)) showErrors(t(`${kind}.errors.title`), `${d.message} — ${t("xlsx.errors.hint")}`, d.errors);
       else toast(typeof d === "string" ? d : `HTTP ${r.status}`);
       return;
     }
     const st = await api("GET", "/api/state").catch(() => null);   // the import answers {ok, warnings}
-    Shell.toast(t("xlsx.imported", { n: st ? st.devices.length : "?" }), "ok");
+    Shell.toast(t(`${kind}.imported`, { n: st ? st.devices.length : "?" }), "ok");
     if (data.warnings?.length) showErrors(t("xlsx.warnings.title"), "", data.warnings);
   } catch (e) { toast(e.message); }
 }
+
+$("csvFile").onchange = (ev) => {
+  const f = ev.target.files[0];
+  ev.target.value = "";
+  if (f) importXlsx(f);
+};
+
+// ------------------------------------------------------------------ scenarios (issue #21)
+
+const SCN_NAME = /^[A-Za-z0-9._-]{1,64}$/;
+
+// Snapshot time (ISO, UTC) in the browser's local time.
+function fmtCreated(iso) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d)) return iso || "";
+  const p2 = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+
+async function openScenarios() {
+  $("scnErr").textContent = "";
+  await loadScenarios();
+  $("dlgScen").showModal();
+}
+
+async function loadScenarios(select) {
+  try {
+    const r = await api("GET", "/api/scenarios");
+    $("scnHint").textContent = t("scn.hint", { dir: r.dir });
+    const list = $("scnList");
+    list.innerHTML = r.scenarios.length ? "" : `<option value="" disabled>${esc(t("scn.empty"))}</option>`;
+    for (const s of r.scenarios) {
+      const o = document.createElement("option");
+      o.value = s.name;
+      const meta = s.error ? `⚠ ${s.error}` : `${s.points} · ${fmtCreated(s.created)}${s.matches === false ? ` · ${t("scn.mismatch")}` : ""}`;
+      o.textContent = `${s.name}  (${meta})`;
+      list.appendChild(o);
+    }
+    if (select) list.value = select;
+    else if (r.scenarios.length) list.selectedIndex = 0;
+  } catch (e) { $("scnErr").textContent = e.message; }
+}
+
+function selectedScenario() {
+  const n = $("scnList").value;
+  if (!n) $("scnErr").textContent = t("scn.pick");
+  return n;
+}
+
+function reportRestore(r) {
+  Shell.toast(t("scn.restored", { n: r.applied }), "ok");
+  const notes = [...(r.warnings || []), ...(r.skipped || []).map((s) => `${s.device}/${s.point}: ${s.reason}`)];
+  if (notes.length) showErrors(t("scn.notes.title"), "", notes);
+}
+
+async function restoreScenario() {
+  const n = selectedScenario();
+  if (!n) return;
+  try {
+    const r = await api("POST", `/api/scenarios/${encodeURIComponent(n)}/restore`);
+    $("dlgScen").close();
+    reportRestore(r);
+  } catch (e) { $("scnErr").textContent = e.message; }
+}
+
+async function saveScenario(ev) {
+  ev.preventDefault();
+  const name = $("scnName").value.trim();
+  $("scnErr").textContent = "";
+  if (!SCN_NAME.test(name)) { $("scnErr").textContent = t("scn.name.invalid"); return; }
+  let r;
+  try { r = await api("POST", "/api/scenarios", { name }); }
+  catch (e) {
+    if (e.status !== 409) { $("scnErr").textContent = e.message; return; }
+    if (!confirm(t("scn.overwrite", { name }))) return;
+    try { r = await api("POST", "/api/scenarios", { name, overwrite: true }); } catch (e2) { $("scnErr").textContent = e2.message; return; }
+  }
+  Shell.toast(t("scn.saved", { name, n: r.points }), "ok");
+  $("scnName").value = "";
+  await loadScenarios(name);
+}
+
+async function deleteScenario() {
+  const n = selectedScenario();
+  if (!n || !confirm(t("scn.delete.confirm", { name: n }))) return;
+  try {
+    await api("DELETE", `/api/scenarios/${encodeURIComponent(n)}`);
+    Shell.toast(t("scn.deleted", { name: n }), "ok");
+    await loadScenarios();
+  } catch (e) { $("scnErr").textContent = e.message; }
+}
+
+$("scnForm").onsubmit = saveScenario;
+$("scnRestore").onclick = restoreScenario;
+$("scnList").ondblclick = restoreScenario;
+$("scnDelete").onclick = deleteScenario;
+$("scnDownload").onclick = () => { const n = selectedScenario(); if (n) download(`/api/scenarios/${encodeURIComponent(n)}?download=true`); };
+$("scnSnap").onclick = () => download("/api/snapshot?download=true");
+$("scnUpload").onclick = () => $("scnFile").click();
+$("scnClose").onclick = () => $("dlgScen").close();
+$("scnFile").onchange = async (ev) => {
+  const f = ev.target.files[0];
+  ev.target.value = "";
+  if (!f) return;
+  $("scnErr").textContent = "";
+  try {
+    let snap;
+    try { snap = JSON.parse(await f.text()); } catch (e) { throw new Error(`${f.name}: ${e.message}`); }
+    const r = await api("POST", "/api/snapshot", snap);
+    $("dlgScen").close();
+    reportRestore(r);
+  } catch (e) { $("scnErr").textContent = e.message; }
+};
 
 $("xlsxFile").onchange = (ev) => {
   const f = ev.target.files[0];
@@ -1407,6 +1581,10 @@ Shell.init({
       { id: "file.xlsx.export", label: "menu.file.xlsx.export", onClick: () => download("/api/config/xlsx") },
       { id: "file.xlsx.blank", label: "common.config.xlsx_template", onClick: () => download("/api/config/xlsx-template") },
       { id: "file.xlsx.import", label: "common.config.import_xlsx", onClick: () => $("xlsxFile").click() },
+      { id: "file.csv.export", label: "menu.file.csv.export", onClick: () => download("/api/config/csv") },
+      { id: "file.csv.import", label: "menu.file.csv.import", onClick: () => $("csvFile").click() },
+      { separator: true },
+      { id: "file.scenarios", label: "menu.file.scenarios", onClick: () => openScenarios() },
       { separator: true },
       { id: "file.save", label: "common.config.save", title: t("menu.file.save.title"), onClick: () => saveConfig().catch((e) => toast(e.message)) },
     ] },

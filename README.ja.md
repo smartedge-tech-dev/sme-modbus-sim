@@ -72,6 +72,10 @@ docker run --rm -p 8081:8081 -p 5020:5020 -p 5021:5021 ghcr.io/smartedge-tech-de
 イメージは `linux/amd64`、`linux/arm64`、`linux/arm/v7` 向けに公開されます。オフライン用アーカイブ
 （`docker load -i`）は各リリースに添付されます。ローカル時刻を使うには `-e TZ=Asia/Tokyo` を指定します（既定は UTC）。
 独自の設定を使う場合: `-v ./my.yaml:/app/configs/my.yaml ... -c configs/my.yaml`。
+名前付きシナリオ（**ファイル > シナリオ…**）は設定ファイルと同じフォルダーの `scenarios/` に保存されるため、
+書き込み可能なフォルダーごとマウントすると設定と一緒に残ります: `-v ./site:/app/site ... -c site/my.yaml` なら
+`./site/scenarios/` に保存されます。同梱のデモ設定ではコンテナー内の `~/.sme-modbus-sim/scenarios/` に保存され、
+`--rm` で消えます。
 
 ### シリアル RTU と RTU over TCP
 

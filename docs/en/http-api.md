@@ -55,9 +55,54 @@ burst are left out of the live stream (`"dropped": n`) but stay in `/api/trace`.
 |---|---|---|
 | `GET` | `/api/config/xlsx` | Running configuration as `.xlsx` |
 | `GET` | `/api/config/xlsx-template` | Blank workbook |
-| `POST` | `/api/config/import` | Import a workbook (multipart `file`); `400` with an error list |
+| `POST` | `/api/config/import` | Import a workbook (`.xlsx`) or a CSV point table (`.csv`, see Excel point table > CSV point table) (multipart `file`); `400` with an error list |
+| `GET` | `/api/config/csv` | Points of the running configuration as CSV (UTF-8 with BOM) |
 | `POST` | `/api/templates/reload` | Reload the user template directory; returns `loaded` and per-file `errors` |
 | `POST` | `/api/templates/from-device/{device}` | Save a device's expanded points as a user template (`{"name", "overwrite"}`); `409` if it exists |
+
+## Bulk write and scenarios
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/write` | Write many points: `{"writes": [{"device", "point", "value"}, ...], "atomic": false}` |
+| `GET` | `/api/snapshot` | Current value of every point (`?download=true`: as a `.json` attachment) |
+| `POST` | `/api/snapshot` | Restore a snapshot (the JSON of `GET /api/snapshot`) |
+| `GET` | `/api/scenarios` | Named scenarios: `{"dir", "fingerprint", "scenarios": [{"name", "created", "points", "fingerprint", "matches"}]}` |
+| `POST` | `/api/scenarios` | Save the current values as `{"name"}` (`"overwrite": true` to replace; `"snapshot": {...}` stores an uploaded snapshot instead); `409` if it exists |
+| `GET` | `/api/scenarios/{name}` | The stored snapshot (`?download=true`: as `{name}.json`) |
+| `POST` | `/api/scenarios/{name}/restore` | Restore a named scenario |
+| `DELETE` | `/api/scenarios/{name}` | Delete a named scenario |
+
+**Bulk write** checks every value like the single-point write (min / max and datatype range; `access` is not
+checked) and writes all accepted points in one pass: one event in the log, one update to the UI. A point that
+does not exist or rejects its value is not written and is listed in `skipped`
+(`{"applied": [{"device", "point", "value"}], "skipped": [{"device", "point", "reason"}]}`). With
+`"atomic": true` nothing is written when any entry would be skipped: `400` with `{"detail": {"message", "errors": [...]}}`.
+Only the listed points are touched; the web UI sends the points that are selected **and** shown (a selection
+hidden by the filter or on another device is not written).
+
+**Snapshots / scenarios** are runtime state, never written to the config file:
+
+```json
+{"version": 1, "name": "full-load", "created": "2026-12-02T10:00:00+00:00", "fingerprint": "3f9c0a1b2c3d4e5f",
+ "values": {"PCS-1": {"p_setpoint": 12.5, "mode": 2}}, "behaviors": {"PCS-1": {"soc": "random_walk"}}}
+```
+
+Values are as `GET /api/state` shows them (`enum`: the number; NaN / not implemented: `null`). A restore writes
+point by point (bits of a shared register stay independent; `sunspec_sf` points first) and answers
+`{"applied": N, "skipped": [{"device", "point", "reason"}], "warnings": [...]}`:
+
+- points that do not exist in the running configuration, or reject their value, are skipped and listed;
+- `fingerprint` is a hash of all `device/point` names: if it differs, a warning says the snapshot comes from
+  another configuration (matching points are still restored);
+- points driven by a behavior are restored, but a warning says the behavior overwrites them on the next tick
+  (they are not frozen; use a `freeze` fault rule to hold them).
+
+Named scenarios are files `<name>.json` (name: 1-64 characters of `A-Z a-z 0-9 . _ -`) in `scenarios/` next to
+the config file given with `-c`. With the bundled demo config they go to `~/.sme-modbus-sim/scenarios/` (never
+into the install directory); the Windows exe's default `~/.sme-modbus-sim/config.yaml` also uses that folder.
+The web UI has **File > Scenarios…**: pick a scenario and restore it with one click, save the current values,
+download / upload JSON.
 
 ## Fault injection
 
