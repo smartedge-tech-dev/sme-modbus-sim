@@ -6,10 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-02
+
 ### Changed
 
-- sme-sim-common 1.5.0: the dependency floor is now `sme-sim-common[xlsx]>=1.5,<2`.
-- Saving keeps your YAML (#35, sme-sim-common 1.5.0): File > Save, device edits, behavior edits, scan / replay apply and imports update the config text in place instead of re-dumping it. Comments, key order, quoting and flow / block style of unchanged parts are kept, and omitted keys are no longer written out with their defaults (`datatype` / `access` derived from the table included). Devices and points are matched by `name`, listeners by `id`.
+- sme-sim-common 1.5.1: the dependency floor is now `sme-sim-common[xlsx]>=1.5.1,<2`.
+- Saving keeps your YAML (#35, sme-sim-common 1.5.0): File > Save, device edits, behavior edits, scan / replay apply and imports update the config text in place instead of re-dumping it. Comments, key order, quoting and flow / block style of unchanged parts are kept, and omitted keys are no longer written out with their defaults (`datatype` / `access` derived from the table included). Devices and points are matched by `name`, listeners by `id`. A file with CRLF line endings or a UTF-8 BOM keeps them (sme-sim-common 1.5.1), and an Excel import no longer adds `points: []` to devices whose points all come from their template.
 - Config errors (#19): the generic part (path / line lookup, formatting, "did you mean", the ON / OFF hint) now comes from sme-sim-common 1.5.0; the Modbus message locator, protocol hints and one-pass checks are passed to it. `validate` prints `<file>: invalid, N error(s)` before the located lines; `error_details[].path` of `PUT /api/config` is the readable path (`devices[PCS-1].points[a].type`). `PUT /api/devices/{device}/config` reports located errors too.
 - Behavior editor (sme-sim-common 1.5.0): `string` / `enum` / `sunspec_sf` points now answer 409 (not 400) with the reason, and the editor shows the reason instead of opening; `bool` / `bit` points offer only `pulse`, `expr`, `follow`. `GET /api/devices/{device}/behavior-targets` lists the allowed types per point.
 - Config errors are reported in one pass (#19): `validate`, `run` and `PUT /api/config` no longer stop at the first validation level. A field error no longer hides an unknown `template:`, address overlaps, duplicate point / device names, `unit_id` / host:port clashes or unknown listener references elsewhere in the file, and all top-level problems are listed at once instead of one per run. Unknown templates get a hint and the device's YAML line.
