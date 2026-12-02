@@ -235,6 +235,24 @@ float32 の 1.0（0x3F800000）は次のように送られます。
 | little / big | `803F 0000` | BADC |
 | little / little | `0000 803F` | DCBA |
 
+## エラーメッセージ
+
+`validate` と `run` はエラーを 1 件 1 行で表示します：`ファイル:行: パス: メッセージ`。よくある間違い（引用符なしの
+`ON` / `OFF`、`datatype:` の代わりの `type:`、キーのつづり違い、アドレスの重複・範囲外、`unit_id` / デバイス名 /
+リスナーのポートの重複）には短い `(hint: ...)` が付きます。パス中のリスト要素は `name` / `id` で示されます
+（`devices[PCS-1].points[p_setpoint].datatype`）。行番号はベストエフォートで求め、特定できない場合（テンプレート
+由来のポイントなど）は省略されます。
+
+```text
+site.yaml: invalid
+site.yaml:12: devices[PCS-1].points[st].type: Extra inputs are not permitted (hint: a point's data type is 'datatype:' ('type:' is for listeners and behaviors))
+site.yaml:14: devices[PCS-2]: listener 'tcp1': unit_id 1 used by both 'PCS-1' and 'PCS-2' (hint: devices on the same listener need different unit_id values (1..247))
+```
+
+Web UI での設定保存（`PUT /api/config`）も同じ行を返します（ファイル名の代わりに `line N:`）。レスポンスの
+`detail` / `error` は従来どおり文字列で、`errors`（1 件 1 文字列）と `error_details`
+（`{sheet: "config", message, path, line}`）が追加されます。
+
 ## 連成サイトの例
 
 `configs/demo-coupled-site.yaml` は、汎用テンプレートと式だけで 5 台の機器を 1 つの TCP リスナー（ポート 5020）上で連成させ、

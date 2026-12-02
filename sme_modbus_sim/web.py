@@ -17,10 +17,12 @@ from typing import Any, Dict, List, Optional
 import yaml
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
+from starlette.routing import Route
 from sme_sim_common.behaviors import ReplayTable
 from sme_sim_common.templates import NAME_RE
 from sme_sim_common.web import bad, make_base_app
+from sme_sim_common.xlsx import RowError, RowMessage
 
 from . import __version__
 from . import csvtable
@@ -28,7 +30,8 @@ from . import scan as sc
 from . import scenarios as scn
 from . import templates as tpl
 from . import xlsx
-from .config import DeviceConfig, SimConfig, atomic_write_text
+from .config import DeviceConfig, SimConfig, atomic_write_text, parse_text
+from .config_errors import locate_errors
 from .engine import Engine, behavior_kinds
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -593,10 +596,48 @@ async def behavior_apply(engine: Engine, key: Any, point: str, spec: Optional[Di
     return {"device": key, "point": point, "override": override}
 
 
+def config_put_error(exc: BaseException, text: str):
+    """400 for a ``PUT /api/config`` body that does not parse / validate (issue #19): ``detail`` / ``error`` stay
+    one string (the located lines joined with ``"; "``, same text as the CLI minus the file name); ``errors``
+    (one string per error) and ``error_details`` (``{sheet: "config", message, path?, line?}``) are added through
+    common's ``import_errors`` channel of ``error_response``."""
+    located = locate_errors(exc, text)
+    lines = [e.text() for e in located]
+    http = bad(400, "; ".join(lines))
+    http.import_errors = [RowMessage(t, RowError(sheet="config", message=e.message + (f" (hint: {e.hint})" if e.hint else ""),
+                                                 path=e.loc_path or None, line=e.line))
+                          for t, e in zip(lines, located)]
+    return http
+
+
+def _locate_config_put_errors(app: FastAPI) -> None:
+    """Put a ``PUT /api/config`` route in front of common's: it validates the body first and answers located
+    errors; a valid body is handed to common's handler unchanged (apply, dirty marker, undo)."""
+    common = next((r for r in app.router.routes if isinstance(r, Route) and r.path == "/api/config"
+                   and "PUT" in (r.methods or ())), None)
+    if common is None:
+        return
+
+    async def config_put(request: Request):
+        body = await request.body()  # cached on the request: common's handler reads it again
+        try:
+            text = body.decode("utf-8")
+            parse_text(text)
+        except (yaml.YAMLError, ValidationError) as e:
+            raise config_put_error(e, text) from None
+        except ValueError:
+            pass  # e.g. not UTF-8: common's handler answers as before
+        return await common.endpoint(request)
+
+    app.router.routes.insert(0, Route("/api/config", config_put, methods=["PUT"]))
+
+
 def create_app(engine: Engine, config_path: Optional[str | Path] = None) -> FastAPI:
-    return make_base_app(engine, config_path=config_path, static_dir=STATIC, title="SME ModbusSim",
+    app = make_base_app(engine, config_path=config_path, static_dir=STATIC, title="SME ModbusSim",
                          version=__version__, config_model=SimConfig, device_model=DeviceConfig,
                          xlsx=xlsx.SCHEMA, templates=tpl.registry, duplicate_hook=duplicate_unit,
                          import_hooks={".csv": csvtable.csv_import_hook},
                          behavior_validate_hook=behavior_validate, behavior_apply_hook=behavior_apply,
                          product_routers=[modbus_router(engine, config_path)])
+    _locate_config_put_errors(app)
+    return app

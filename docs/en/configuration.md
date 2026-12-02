@@ -235,6 +235,24 @@ a register. A float32 of 1.0 (0x3F800000) is sent as:
 | little / big | `803F 0000` | BADC |
 | little / little | `0000 803F` | DCBA |
 
+## Error messages
+
+`validate` and `run` print one line per error: `file:line: path: message`, plus a short `(hint: ...)` for common
+mistakes (unquoted `ON` / `OFF`, `type:` instead of `datatype:`, misspelled keys, address overlap or out of range,
+duplicate `unit_id` / device name / listener port). List items in the path are named by their `name` / `id`
+(`devices[PCS-1].points[p_setpoint].datatype`); the line number is found on a best-effort basis and left out when
+it cannot be determined (e.g. a point that only comes from a template).
+
+```text
+site.yaml: invalid
+site.yaml:12: devices[PCS-1].points[st].type: Extra inputs are not permitted (hint: a point's data type is 'datatype:' ('type:' is for listeners and behaviors))
+site.yaml:14: devices[PCS-2]: listener 'tcp1': unit_id 1 used by both 'PCS-1' and 'PCS-2' (hint: devices on the same listener need different unit_id values (1..247))
+```
+
+Saving the configuration in the web UI (`PUT /api/config`) reports the same lines, with `line N:` instead of the
+file name; the response keeps its `detail` / `error` string and adds `errors` (one string per error) and
+`error_details` (`{sheet: "config", message, path, line}`).
+
 ## Coupled site example
 
 `configs/demo-coupled-site.yaml` couples five devices on one TCP listener (port 5020) with generic templates and

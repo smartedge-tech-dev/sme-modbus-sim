@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Config errors are locatable (#19): `validate` and `run` print one line per error as `file:line: path: message` (no pydantic `input_value` / documentation link noise), with list items named by `name` / `id` (`devices[PCS-1].points[p_setpoint].datatype`), the YAML line found on a best-effort basis (also for model-level errors such as address overlap or duplicate `unit_id`, located by the device / point / listener name), YAML syntax errors with the real file name, and a short `(hint: ...)` for common mistakes (unquoted `ON` / `OFF`, `type:` instead of `datatype:`, misspelled keys, address overlap / out of range, duplicate unit_id / name / host:port). `PUT /api/config` returns the same lines (`line N: ...`); `detail` / `error` stay a string, `errors` and `error_details` (`path`, `line`) are added.
 - Without `-c`, every run mode (pip, source tree, Docker, Windows exe) uses `~/.sme-modbus-sim/config.yaml`, created from the bundled demo on the first run; Save no longer writes into the package / source tree. The Docker image no longer passes `-c configs/demo-site.yaml`; keep the config with `-v sme-modbus-sim:/home/sim/.sme-modbus-sim`. A previously edited bundled demo file is not migrated.
 - Live trace over the WebSocket is sent at most once per second with at most 100 entries per message; the older entries of a burst are counted in `dropped` and stay available in `GET /api/trace`.
 - A listener port or web UI port that is already in use now stops the start with one `error:` line naming the port and what to change (`listeners[].port` or `--http-port`), exit code 2, instead of a traceback (exit code 3) after the web UI URL was already printed.
@@ -33,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- No pydantic `model_` protected-namespace warning for `identification.model_name` on older pydantic 2.x.
 - Template point overrides (own points without `table`) are written back with only the keys they set: the model defaults (`scale: 1.0`, `offset: 0.0`) were written too and, read back, replaced the template's scale/offset (e.g. after attaching a recorded replay).
 
 ## [0.3.5] - 2026-12-01

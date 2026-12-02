@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Union
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
 from sme_sim_common import config as _common
 from sme_sim_common.behaviors import ENGINE_NAMES, check_point_names, reserved_names
 from .protocol.pty_port import PTY_PORT, pty_supported
@@ -181,6 +181,8 @@ class IdentificationConfig(_Model):
     "SmartEdge" / "SME-MODBUS-SIM" / package version), 03 vendor_url, 04 product_name,
     05 model_name, 06 user_application_name (regular, optional).
     """
+
+    model_config = ConfigDict(protected_namespaces=())  # field model_name: no pydantic "model_" warning
 
     vendor_name: Optional[str] = None
     product_code: Optional[str] = None

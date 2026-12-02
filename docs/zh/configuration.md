@@ -235,6 +235,22 @@ float32 的 1.0（0x3F800000）发送如下：
 | little / big | `803F 0000` | BADC |
 | little / little | `0000 803F` | DCBA |
 
+## 错误信息
+
+`validate` 和 `run` 每条错误输出一行：`文件:行号: 路径: 消息`。常见错误（未加引号的 `ON` / `OFF`、把 `datatype:`
+写成 `type:`、键名拼错、地址重叠或越界、`unit_id` / 设备名 / listener 端口重复）会附带简短的 `(hint: ...)`。
+路径中的列表元素用其 `name` / `id` 表示（`devices[PCS-1].points[p_setpoint].datatype`）；行号尽力而为，
+无法确定时（例如仅来自模板的点）省略。
+
+```text
+site.yaml: invalid
+site.yaml:12: devices[PCS-1].points[st].type: Extra inputs are not permitted (hint: a point's data type is 'datatype:' ('type:' is for listeners and behaviors))
+site.yaml:14: devices[PCS-2]: listener 'tcp1': unit_id 1 used by both 'PCS-1' and 'PCS-2' (hint: devices on the same listener need different unit_id values (1..247))
+```
+
+在 Web UI 保存配置（`PUT /api/config`）时返回同样的行（以 `line N:` 代替文件名）；响应中的 `detail` / `error`
+仍是字符串，另外新增 `errors`（每条一个字符串）和 `error_details`（`{sheet: "config", message, path, line}`）。
+
 ## 耦合站点示例
 
 `configs/demo-coupled-site.yaml` 只用通用模板和表达式，把 5 台设备耦合在同一个 TCP 监听器（端口 5020）上，
