@@ -99,6 +99,10 @@ def _progress(text: str) -> None:
 def _load_templates(directory) -> None:
     from .templates import load_user_templates
 
+    # Only an explicit --templates-dir is checked: a missing default directory is the normal case.
+    if directory is not None and not Path(directory).is_dir():
+        print(f"warning: --templates-dir {directory}: not a directory, no user templates loaded",
+              file=sys.stderr)
     for e in load_user_templates(directory):
         print(f"user template {e['path']}: skipped: {e['error']}", file=sys.stderr)
 
