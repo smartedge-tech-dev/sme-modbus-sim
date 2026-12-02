@@ -161,3 +161,11 @@ def test_template_point_edit_is_a_device_override(client, tmp_path):
     own = {p["name"]: p for p in next(d for d in data["devices"] if d["name"] == "T")["points"]}
     assert own["temperature"]["behavior"] == {"type": "none"}
     assert client.engine.devices["T"].by_name["temperature"].behavior_type is None
+
+
+def test_behavior_targets_unknown_device_is_404(client):
+    """``behavior_targets`` raises KeyError for a device that is not configured; common answers 404
+    (sme-sim-common#45), not 400 / 500 and not an empty list."""
+    r = client.get("/api/devices/NOPE/behavior-targets")
+    assert r.status_code == 404, r.text
+    assert client.put("/api/devices/NOPE/points/x/behavior", json={"behavior": {"type": "none"}}).status_code == 404
