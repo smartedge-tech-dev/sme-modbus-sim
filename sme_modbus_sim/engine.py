@@ -513,6 +513,13 @@ class Engine(BaseEngine):
     # the template's 0.1). List items are matched by these keys.
     yaml_identity_keys = {"listeners": "id", "devices": "name", "devices[].points": "name"}
 
+    @staticmethod
+    def yaml_normalize(data: Any) -> Any:
+        """Product view used by common to decide what changed (sme-sim-common#52): coerced values (``"1"`` vs
+        ``1``) and spelled-out defaults do not count as a change, so e.g. undoing a device delete after another
+        edit restores the device as written."""
+        return SimConfig.model_validate(data).model_dump(mode="json", exclude_defaults=True)
+
     def _listener_addr(self, lc) -> Tuple[str, int]:
         o = self.listener_overrides.get(lc.id, {})
         return o.get("host", lc.host), o.get("port", lc.port)
