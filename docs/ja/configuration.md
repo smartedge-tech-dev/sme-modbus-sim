@@ -247,7 +247,7 @@ float32 の 1.0（0x3F800000）は次のように送られます。
 （これらは正しく読めた部分に対して検査されます）。
 
 ```text
-site.yaml: invalid
+site.yaml: invalid, 2 error(s)
 site.yaml:12: devices[PCS-1].points[st].type: Extra inputs are not permitted (hint: a point's data type is 'datatype:' ('type:' is for listeners and behaviors))
 site.yaml:14: devices[PCS-2]: listener 'tcp1': unit_id 1 used by both 'PCS-1' and 'PCS-2' (hint: devices on the same listener need different unit_id values (1..247))
 ```
@@ -255,6 +255,14 @@ site.yaml:14: devices[PCS-2]: listener 'tcp1': unit_id 1 used by both 'PCS-1' an
 Web UI での設定保存（`PUT /api/config`）も同じ行を返します（ファイル名の代わりに `line N:`）。レスポンスの
 `detail` / `error` は従来どおり文字列で、`errors`（1 件 1 文字列）と `error_details`
 （`{sheet: "config", message, path, line}`）が追加されます。
+
+## Web UI からの保存
+
+**ファイル > 保存**（`POST /api/config/save`）は実行中の設定をファイルへ書き戻しますが、整形し直しはしません。
+変更していない部分のコメント・キー順・引用符・flow / block スタイルはそのまま残り、編集した値だけが書き換わります。
+省略したキーにデフォルト値が書き足されることはありません（テンプレート点のオーバーライドも書いたままの短さ）。
+新しいデバイス・点は設定したフィールドだけを、ファイルのインデントに合わせて追加します。
+`PUT /api/config` で送ったテキストは送ったとおりに保存されます。
 
 ## 連成サイトの例
 

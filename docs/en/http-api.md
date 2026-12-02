@@ -130,7 +130,7 @@ Changes are pushed on `/ws` as `{"type": "faults", "rules": [...]}`. See [Fault 
 | `PUT` | `/api/devices/{name}/config` | Replace that device with the YAML body (a rename is allowed) |
 
 Every change is validated and applied with the same reload as `PUT /api/config`; the running configuration is
-re-written from the model (only the keys that were set are kept, YAML comments are lost) and
+updated in place (only the keys that were set are written; comments and layout of unchanged parts are kept) and
 `POST /api/config/save` writes it to the file. Errors: `404` unknown device, `409` name already used,
 `400` validation error (the message lists each pydantic error as `field: message`). See [Device management](device-management.md).
 
@@ -179,4 +179,4 @@ The token protects only the web UI / HTTP API port, not the Modbus listeners. Do
 | `PUT` | `/api/devices/{device}/points/{point}/behavior` | Set a point's behavior: `{"behavior": {...}}`, `{"behavior": null}` (remove) or `{"yaml": "type: sine
 ..."}` |
 
-The spec is checked against the parameter schema, then against the point datatype (numeric: every type; `bool` / `bit`: `pulse`, `expr`, `follow`; `string` / `enum` / `sunspec_sf`: refused). A refused call answers 400 with the reason in `detail`, an unknown device or point 404. The change is applied like a device edit (running configuration + reload, unsaved-changes marker on; **File > Save** writes the file). On a template device it is stored as a point override on that device (`"override": true` in the answer). Each point in the snapshot carries `behavior_spec` (the full spec) and `behavior_edit` (`"all"`, `"bit"` or `null`).
+The spec is checked against the parameter schema, then against the point datatype (numeric: every type; `bool` / `bit`: `pulse`, `expr`, `follow`; `string` / `enum` / `sunspec_sf`: refused). A type the point does not take answers 400 naming the allowed types; a `string` / `enum` / `sunspec_sf` point answers 409 with the reason in `detail`; an unknown device or point 404. `GET /api/devices/{device}/behavior-targets` lists the points that take a behavior (`points`) and, per point, `targets: [{point, editable, behavior_kinds?, reason?}]`. The change is applied like a device edit (running configuration + reload, unsaved-changes marker on; **File > Save** writes the file). On a template device it is stored as a point override on that device (`"override": true` in the answer). Each point in the snapshot carries `behavior_spec` (the full spec) and `behavior_edit` (`"all"`, `"bit"` or `null`).

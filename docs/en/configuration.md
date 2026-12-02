@@ -247,7 +247,7 @@ error does not hide an unknown `template:`, address overlaps, duplicate names / 
 references elsewhere in the file (these are checked on the parts that are valid).
 
 ```text
-site.yaml: invalid
+site.yaml: invalid, 2 error(s)
 site.yaml:12: devices[PCS-1].points[st].type: Extra inputs are not permitted (hint: a point's data type is 'datatype:' ('type:' is for listeners and behaviors))
 site.yaml:14: devices[PCS-2]: listener 'tcp1': unit_id 1 used by both 'PCS-1' and 'PCS-2' (hint: devices on the same listener need different unit_id values (1..247))
 ```
@@ -255,6 +255,14 @@ site.yaml:14: devices[PCS-2]: listener 'tcp1': unit_id 1 used by both 'PCS-1' an
 Saving the configuration in the web UI (`PUT /api/config`) reports the same lines, with `line N:` instead of the
 file name; the response keeps its `detail` / `error` string and adds `errors` (one string per error) and
 `error_details` (`{sheet: "config", message, path, line}`).
+
+## Saving from the web UI
+
+**File > Save** (`POST /api/config/save`) writes the running configuration back into your file without
+re-formatting it: comments, key order, quoting and flow / block style of everything that did not change are kept,
+and only the edited values are rewritten. Keys you left out are not filled in with their defaults (a template
+point override stays as short as you wrote it). New devices / points are added with the fields they set, in the
+file's indentation. A text sent with `PUT /api/config` is saved exactly as sent.
 
 ## Coupled site example
 

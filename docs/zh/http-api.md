@@ -122,8 +122,8 @@ WebSocket 推送流量记录每秒最多一次、每条消息最多 100 条；�
 | `GET` | `/api/devices/{name}/config` | 该设备的配置（YAML） |
 | `PUT` | `/api/devices/{name}/config` | 用请求体中的 YAML 替换该设备（允许改名） |
 
-所有更改都会先校验，再以与 `PUT /api/config` 相同的方式重载生效；运行中的配置由模型重新生成
-（只保留显式设置的键，YAML 注释会丢失），用 `POST /api/config/save` 写回文件。
+所有更改都会先校验，再以与 `PUT /api/config` 相同的方式重载生效；运行中的配置就地更新
+（只写显式设置的键，未修改部分的注释和排版保持不变），用 `POST /api/config/save` 写回文件。
 错误：`404` 设备不存在，`409` 名称已被使用，`400` 校验错误（逐条列出 pydantic 错误，格式为 `field: message`）。
 参见 [设备管理](device-management.md)。
 
@@ -170,4 +170,4 @@ WebSocket 推送流量记录每秒最多一次、每条消息最多 100 条；�
 | `PUT` | `/api/devices/{device}/points/{point}/behavior` | 设置点的行为：`{"behavior": {...}}`、`{"behavior": null}`（移除）或 `{"yaml": "type: sine
 ..."}` |
 
-spec 先按参数 schema 校验，再按点的 datatype 校验（数值型：全部 type；`bool` / `bit`：`pulse`、`expr`、`follow`；`string` / `enum` / `sunspec_sf`：拒绝）。被拒绝时返回 400，原因在 `detail`；未知设备或点返回 404。修改与设备编辑相同：写入运行中配置并重载（未保存标记亮起，写文件用 **文件 > 保存**）；模板设备上作为该设备的点覆盖保存（响应中 `"override": true`）。快照中每个点带 `behavior_spec`（完整 spec）和 `behavior_edit`（`"all"`、`"bit"` 或 `null`）。
+spec 先按参数 schema 校验，再按点的 datatype 校验（数值型：全部 type；`bool` / `bit`：`pulse`、`expr`、`follow`；`string` / `enum` / `sunspec_sf`：拒绝）。点不接受的 type 返回 400 并列出允许的 type；`string` / `enum` / `sunspec_sf` 点返回 409，原因在 `detail`；未知设备或点返回 404。`GET /api/devices/{device}/behavior-targets` 返回可设置行为的点（`points`）以及逐点的 `targets: [{point, editable, behavior_kinds?, reason?}]`。修改与设备编辑相同：写入运行中配置并重载（未保存标记亮起，写文件用 **文件 > 保存**）；模板设备上作为该设备的点覆盖保存（响应中 `"override": true`）。快照中每个点带 `behavior_spec`（完整 spec）和 `behavior_edit`（`"all"`、`"bit"` 或 `null`）。

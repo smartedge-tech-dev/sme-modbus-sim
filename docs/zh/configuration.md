@@ -245,13 +245,19 @@ float32 的 1.0（0x3F800000）发送如下：
 地址重叠、名称 / `unit_id` 重复、引用不存在的 listener 也会同时报出（这些检查在能通过校验的部分上进行）。
 
 ```text
-site.yaml: invalid
+site.yaml: invalid, 2 error(s)
 site.yaml:12: devices[PCS-1].points[st].type: Extra inputs are not permitted (hint: a point's data type is 'datatype:' ('type:' is for listeners and behaviors))
 site.yaml:14: devices[PCS-2]: listener 'tcp1': unit_id 1 used by both 'PCS-1' and 'PCS-2' (hint: devices on the same listener need different unit_id values (1..247))
 ```
 
 在 Web UI 保存配置（`PUT /api/config`）时返回同样的行（以 `line N:` 代替文件名）；响应中的 `detail` / `error`
 仍是字符串，另外新增 `errors`（每条一个字符串）和 `error_details`（`{sheet: "config", message, path, line}`）。
+
+## 从 Web UI 保存
+
+**文件 > 保存**（`POST /api/config/save`）把运行中的配置写回文件，但不会重新排版：未修改部分的注释、键顺序、
+引号以及 flow / block 风格都保持原样，只改写被编辑的值。省略的键不会被补写成默认值（模板点的覆盖也保持你写的样子）。
+新增的设备 / 点只写设置过的字段，并沿用文件的缩进。用 `PUT /api/config` 发送的文本按原样保存。
 
 ## 耦合站点示例
 
