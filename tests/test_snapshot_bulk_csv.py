@@ -255,3 +255,23 @@ def test_csv_route_warns_about_kept_devices(client):
                                                            "text/csv")})
     assert up.status_code == 200 and up.json()["warnings"] == ["device(s) not in the CSV, points kept unchanged: D"]
     assert "sp" in client.engine.devices["D"].by_name and set(client.engine.devices["E"].by_name) == {"z"}
+
+
+def test_bulk_write_readable_reasons_and_behavior_warning(client):
+    body = client.post("/api/write", json={"writes": [
+        {"device": "D", "point": "sp", "value": "hello"}, {"device": "D", "point": "w", "value": None},
+        {"device": "D", "point": "sp", "value": 99}, {"device": "D", "point": "elapsed", "value": 1.0}]}).json()
+    reasons = [s["reason"] for s in body["skipped"]]
+    assert reasons[0] == "invalid value for int16: 'hello'"
+    assert reasons[1] == "invalid value for int16: None"
+    assert "outside" in reasons[2]  # the existing readable range message is kept
+    assert [a["point"] for a in body["applied"]] == ["elapsed"]
+    assert body["warnings"] == ["D/elapsed: driven by behavior 'expr', the written value is overwritten on the next tick"]
+
+
+def test_csv_errors_sorted_by_row():
+    text = b"device,table,address,name\nZ,holding,1,p2\nD,holding,abc,p1\nD,holding,5,x\nD,holding,6,x\n"
+    cfg, errs = import_csv(text, parse_text(CONFIG))
+    assert cfg is None
+    rows = [int(e.split()[2].rstrip(",:")) for e in errs]
+    assert rows == sorted(rows) and len(rows) >= 3, errs

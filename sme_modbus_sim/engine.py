@@ -401,6 +401,15 @@ class ListenerStats:
                 "requests": dict(self.requests), "exceptions": dict(self.exceptions)}
 
 
+def _write_reason(p: "PointRuntime", value: Any, e: Exception) -> str:
+    """User-facing reason for a rejected engine-side write: the checks of ``normalize`` already say what is
+    wrong (range, boolean, string length); Python's own conversion errors become ``invalid value for <type>``."""
+    msg = str(e)
+    if isinstance(e, TypeError) or msg.startswith(("could not convert", "invalid literal", "cannot convert")) or not msg:
+        return f"invalid value for {p.datatype}: {value!r}"
+    return msg
+
+
 class Engine(BaseEngine):
     """Owns the devices, the Modbus listeners and the tick loop. All on one asyncio loop."""
 
@@ -674,7 +683,8 @@ class Engine(BaseEngine):
         written and is listed in ``skipped`` (``{"device", "point", "reason"}``). With ``atomic`` nothing is
         written when anything would be skipped. ``sunspec_sf`` points are written first so that points scaled
         by them (``scale_ref``) are encoded with the new scale factor.
-        Returns ``{"applied": [{"device", "point", "value"}], "skipped": [...]}``.
+        Returns ``{"applied": [{"device", "point", "value"}], "skipped": [...], "warnings": [str]}``; the
+        warnings name written points that a behavior overwrites on the next tick.
         """
         skipped: List[Dict[str, Any]] = []
         todo: List[Tuple[Dict[str, Any], PointRuntime]] = []
@@ -687,7 +697,7 @@ class Engine(BaseEngine):
                 skipped.append({"device": dev, "point": pt, "reason": str(e).strip("'\"")})
                 continue
             except (ValueError, TypeError) as e:
-                skipped.append({"device": dev, "point": pt, "reason": str(e) or type(e).__name__})
+                skipped.append({"device": dev, "point": pt, "reason": _write_reason(p, it.get("value"), e)})
                 continue
             todo.append((it, p))
         if atomic and skipped:
@@ -698,15 +708,19 @@ class Engine(BaseEngine):
             try:
                 p.set_value(it.get("value"), strict=True)
             except (ValueError, TypeError) as e:  # e.g. range changed by a scale factor written just before
-                skipped.append({"device": p.dev.name, "point": p.name, "reason": str(e) or type(e).__name__})
+                skipped.append({"device": p.dev.name, "point": p.name,
+                                "reason": _write_reason(p, it.get("value"), e)})
                 continue
             p.error = None
             applied.append({"device": p.dev.name, "point": p.name, "value": p.json_value()})
+        warnings = [f"{a['device']}/{a['point']}: driven by behavior {self._point(a['device'], a['point']).behavior_type!r}, "
+                    "the written value is overwritten on the next tick"
+                    for a in applied if self._point(a["device"], a["point"]).behavior is not None]
         if applied:
             self.log_event("write", f"{source}: {len(applied)} point(s) written"
                                     + (f", {len(skipped)} skipped" if skipped else ""))
             self.wake()
-        return {"applied": applied, "skipped": skipped}
+        return {"applied": applied, "skipped": skipped, "warnings": warnings}
 
     def history(self, device: str, point: str) -> List[Tuple[float, float]]:
         return list(self._point(device, point).history)

@@ -67,6 +67,11 @@ def _text(kind: str, v: Any) -> str:
     return str(v)
 
 
+def _row_key(msg: str) -> Tuple[int, int]:
+    m = re.match(r"CSV row (\d+)", msg)
+    return (1, int(m.group(1))) if m else (0, 0)
+
+
 class _Rows:
     """Minimal worksheet for ``XlsxSchema.read_sheet``."""
 
@@ -145,7 +150,8 @@ def import_csv(data: bytes, base: SimConfig) -> Tuple[Optional[SimConfig], List[
                      .replace("is not in the Devices sheet", "is not a configured device")
                      .replace("Points: unknown column", "CSV: unknown column"))
     if cfg is None:
-        return None, [fix(m) for m in (errors or ["CSV: no configuration built"])]
+        msgs = [fix(m) for m in (errors or ["CSV: no configuration built"])]
+        return None, sorted(msgs, key=_row_key)  # stable: file-level messages first, then by CSV row
     if kept:
         warnings.append(f"device(s) not in the CSV, points kept unchanged: {', '.join(kept)}")
     return cfg, [fix(m) for m in warnings]

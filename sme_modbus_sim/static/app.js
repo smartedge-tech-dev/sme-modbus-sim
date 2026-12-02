@@ -822,6 +822,14 @@ $("csvFile").onchange = (ev) => {
 
 const SCN_NAME = /^[A-Za-z0-9._-]{1,64}$/;
 
+// Snapshot time (ISO, UTC) in the browser's local time.
+function fmtCreated(iso) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d)) return iso || "";
+  const p2 = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+
 async function openScenarios() {
   $("scnErr").textContent = "";
   await loadScenarios();
@@ -837,7 +845,7 @@ async function loadScenarios(select) {
     for (const s of r.scenarios) {
       const o = document.createElement("option");
       o.value = s.name;
-      const meta = s.error ? `⚠ ${s.error}` : `${s.points} · ${(s.created || "").replace("T", " ").slice(0, 16)}${s.matches === false ? ` · ${t("scn.mismatch")}` : ""}`;
+      const meta = s.error ? `⚠ ${s.error}` : `${s.points} · ${fmtCreated(s.created)}${s.matches === false ? ` · ${t("scn.mismatch")}` : ""}`;
       o.textContent = `${s.name}  (${meta})`;
       list.appendChild(o);
     }

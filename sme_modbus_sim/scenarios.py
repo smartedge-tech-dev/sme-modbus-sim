@@ -100,11 +100,7 @@ def restore(engine, snap: Dict[str, Any]) -> Dict[str, Any]:
              for d, pts in snap["values"].items() for p, v in pts.items()]
     label = f"scenario {snap['name']!r}" if snap.get("name") else "snapshot"
     res = engine.set_points(items, atomic=False, source=f"{label} restored")
-    for a in res["applied"]:
-        p = engine._point(a["device"], a["point"])
-        if p.behavior is not None:
-            warnings.append(f"{a['device']}/{a['point']}: driven by behavior {p.behavior_type!r}, "
-                            "the restored value is overwritten on the next tick")
+    warnings += [w.replace("written value", "restored value") for w in res["warnings"]]
     return {"applied": len(res["applied"]), "skipped": res["skipped"], "warnings": warnings}
 
 
