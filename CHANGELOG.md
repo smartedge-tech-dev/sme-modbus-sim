@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Pausing / changing the simulation speed was reset to running x1 by the next device add / delete / duplicate / undo when the config has no `simulation:` block; fixed by requiring sme-sim-common >= 1.4.1 (common#17).
 - No pydantic `model_` protected-namespace warning for `identification.model_name` on older pydantic 2.x.
 - Template point overrides (own points without `table`) are written back with only the keys they set: the model defaults (`scale: 1.0`, `offset: 0.0`) were written too and, read back, replaced the template's scale/offset (e.g. after attaching a recorded replay).
 
