@@ -27,6 +27,7 @@ devices:
 | `time_scale` | Simulated seconds per real second (above 0, up to 3600) |
 | `history_size` | Samples kept per point for the UI chart |
 | `running` | Start running or paused |
+| `seed` | Integer seed for random behaviors and fault rules (repeatable runs; `--seed` wins). See [Automation and CI](automation.md) |
 
 ## listeners
 

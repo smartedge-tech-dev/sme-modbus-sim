@@ -82,6 +82,7 @@ nav:
       - device-management.md
   - Reference:
       - http-api.md
+      - automation.md
       - changelog.md
       - development.md
   - About:

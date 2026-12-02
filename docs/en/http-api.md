@@ -14,6 +14,7 @@ The web UI uses this API; you can script against it too. All routes are served o
 | POST | `/api/config/save` | Write the current configuration back to the config file |
 | GET | `/api/trace` | Recent Modbus requests / responses; query `limit`, `unit`, `fc`, `listener`, `point` |
 | GET | `/api/stats` | Request counters |
+| GET | `/readyz` | Readiness: 200 when every listener is running, else 503 (see [Automation and CI](automation.md)) |
 | GET | `/api/version` | Simulator version |
 | WS | `/ws` | Live stream of value changes, trace entries and events |
 

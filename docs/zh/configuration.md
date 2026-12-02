@@ -27,6 +27,7 @@ devices:
 | `time_scale` | 每个真实秒对应的模拟秒数 （大于 0 且不超过 3600）|
 | `history_size` | 每个点为 UI 曲线保留的采样数 |
 | `running` | 启动时是运行还是暂停 |
+| `seed` | 随机行为与故障规则的整数种子（用于可复现运行，`--seed` 优先）。见[自动化与 CI](automation.md) |
 
 ## listeners
 

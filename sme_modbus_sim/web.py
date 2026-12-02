@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 
 import yaml
 from fastapi import APIRouter, FastAPI, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ValidationError
 from starlette.routing import Route
 from sme_sim_common.behaviors import ReplayTable
@@ -111,6 +111,15 @@ def modbus_router(engine: Engine, config_path: Optional[str | Path] = None) -> A
     @r.get("/api/stats")
     async def stats():
         return engine.stats_snapshot()
+
+    @r.get("/readyz")
+    async def readyz():
+        """Readiness (issue #24): 200 when every listener is running, else 503 with the listener states.
+        ``GET /healthz`` (common) is liveness only; it needs no token, this route does when one is set."""
+        listeners = {lid: {"status": s["status"], "error": s["error"]} for lid, s in engine.stats_snapshot().items()}
+        ready = all(s["status"] == "running" and not s["error"] for s in listeners.values())
+        return JSONResponse({"ready": ready, "listeners": listeners}, status_code=200 if ready else 503,
+                            headers={"Cache-Control": "no-store"})
 
     # ---- fault injection (design 5.4)
 
