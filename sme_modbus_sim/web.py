@@ -29,7 +29,7 @@ from . import scenarios as scn
 from . import templates as tpl
 from . import xlsx
 from .config import DeviceConfig, SimConfig, atomic_write_text
-from .engine import Engine
+from .engine import Engine, behavior_kinds
 
 STATIC = Path(__file__).resolve().parent / "static"
 
@@ -540,9 +540,63 @@ def add_scenario_routes(r: APIRouter, engine: Engine, config_path: Optional[str 
                         headers={"Content-Disposition": f'attachment; filename="{csvtable.EXPORT_FILE}"'})
 
 
+# ---- behavior editor (sme-sim-common 1.4 feature F): which points take which behaviors, and where edits land
+
+def behavior_validate(engine: Engine, key: Any, point: str, spec: Optional[Dict[str, Any]]) -> None:
+    """``behavior_validate_hook``: the datatype filter, enforced for the UI and for direct REST calls alike."""
+    dev = engine.devices.get(key)
+    p = dev.by_name.get(point) if dev is not None else None
+    if p is None:
+        raise KeyError(f"device {key!r} has no point {point!r}")
+    kinds = behavior_kinds(p.datatype)
+    if kinds == ():
+        raise ValueError(f"{key}/{point}: behaviors cannot be edited on {p.datatype} points "
+                         "(only numeric and bit / bool points take a behavior)")
+    if spec is not None and kinds is not None and spec.get("type") not in kinds:
+        raise ValueError(f"{key}/{point}: behavior {spec.get('type')!r} is not allowed on {p.datatype} points "
+                         f"(allowed: {', '.join(kinds)})")
+
+
+async def behavior_apply(engine: Engine, key: Any, point: str, spec: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """``behavior_apply_hook``: write the behavior into the in-memory config and reload (the file is written only
+    by File > Save). On a template device the edit becomes a point override on that device (``points: [{name,
+    behavior}]``, as the replay attach does); the template itself is never touched. Removing a behavior the
+    template gives stores ``behavior: {type: none}``."""
+    idx = next((i for i, d in enumerate(engine.config.devices) if d.name == key), None)
+    if idx is None:
+        raise KeyError(f"device {key!r} not found")
+    data = engine.config.model_dump(mode="json", exclude_unset=True, exclude_none=True)
+    dev = data["devices"][idx]
+    own = dev.setdefault("points", [])
+    pt = next((q for q in own if q.get("name") == point), None)
+    override = bool(dev.get("template")) and (pt is None or not pt.get("table"))
+    if pt is None:
+        pt = {"name": point}
+        own.append(pt)
+    if spec is not None:
+        pt["behavior"] = spec
+    else:
+        pt.pop("behavior", None)
+        if override:
+            merged = {q.name: q for q in tpl.expand_device(DeviceConfig.model_validate(dev))}
+            if merged[point].behavior and merged[point].behavior.get("type") not in ("none", "static"):
+                pt["behavior"] = {"type": "none"}  # the template's behavior stays off on this device
+            elif list(pt) == ["name"]:
+                own.remove(pt)
+    if not own:
+        dev.pop("points")
+    cfg = SimConfig.model_validate(data)
+    await engine.reload(cfg, engine.dump_config(cfg))
+    what = (spec or {}).get("type", "none")
+    engine.log_event("config", f"device {key}: point {point} behavior set to {what}"
+                     + (" (template override)" if override else ""))
+    return {"device": key, "point": point, "override": override}
+
+
 def create_app(engine: Engine, config_path: Optional[str | Path] = None) -> FastAPI:
     return make_base_app(engine, config_path=config_path, static_dir=STATIC, title="SME ModbusSim",
                          version=__version__, config_model=SimConfig, device_model=DeviceConfig,
                          xlsx=xlsx.SCHEMA, templates=tpl.registry, duplicate_hook=duplicate_unit,
                          import_hooks={".csv": csvtable.csv_import_hook},
+                         behavior_validate_hook=behavior_validate, behavior_apply_hook=behavior_apply,
                          product_routers=[modbus_router(engine, config_path)])

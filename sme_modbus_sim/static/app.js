@@ -47,6 +47,7 @@ const store = {
 
 const S = {
   snap: null,           // last snapshot
+  behEditable: false,   // backend + shell feature allow behavior edits (Shell.behaviorsEditable)
   events: [],           // event log, oldest first (LOG_MAX)
   dev: store.get("device", null), // selected device name
   idx: new Map(),       // "device|point" -> point info
@@ -344,8 +345,30 @@ function rowHtml(p) {
     <td class="val">${valHtml(p)}</td>
     <td class="raw">${esc(fmtRaw(p))}</td>
     <td class="mono nw" title="${esc(t(`access.${p.access}.title`))}">${esc(t(`access.${p.access}`))}</td>
-    <td class="mono muted">${esc(p.behavior || "")}</td>`;
+    ${behHtml(p)}`;
 }
+
+// ---- behavior cell: opens the shell behavior editor (sme-sim-common 1.4 F) on numeric and bit / bool points;
+// string / enum / sunspec_sf points keep a read-only cell (the server refuses them too)
+function behHtml(p) {
+  if (!S.behEditable || !p.behavior_edit) return `<td class="mono muted beh">${esc(p.behavior || "")}</td>`;
+  const tip = t(p.behavior_edit === "bit" ? "beh.edit.bit" : "beh.edit");
+  return `<td class="mono beh edit" title="${esc(tip)}">${p.behavior ? `<span class="behname">${esc(p.behavior)}</span>` : `<span class="behadd">${esc(t("beh.add"))}</span>`}</td>`;
+}
+
+function openBehavior(dev, name) {
+  const p = S.idx.get(`${dev}|${name}`);
+  if (!p || !p.behavior_edit) return;
+  const title = t(p.behavior_edit === "bit" ? "beh.title.bit" : "beh.title", { point: `${dev} / ${name}` });
+  Shell.behaviorEditor({ device: dev, point: name, spec: p.behavior_spec || {}, title });
+}
+
+$("points").addEventListener("click", (e) => {
+  const td = e.target.closest("td.beh.edit");
+  if (!td) return;
+  e.stopPropagation();
+  openBehavior(S.dev, td.closest("tr").dataset.k);
+}, true);
 
 function valHtml(p) {
   const lbl = label(p);
@@ -1651,6 +1674,8 @@ Shell.init({
     Shell.helpMenu(),
   ],
 });
+
+Shell.behaviorsEditable().then((on) => { S.behEditable = on; if (on) renderDevice(); });
 
 logCtl = Shell.logFilter("logTools", { name: "modbus-events", onChange: renderLog,
   row: (e) => [new Date(e.t * 1000).toISOString(), e.level || "", Shell.eventKind(e), e.message ?? e.text ?? ""] });

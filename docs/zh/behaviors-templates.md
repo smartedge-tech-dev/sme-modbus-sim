@@ -18,6 +18,33 @@
 
 由 Modbus 主站或 UI 写入的值，会按数据类型、`min` / `max` 和 `access` 进行校验。
 
+## 在界面中编辑行为
+
+在点表中点击某个点的 **行为** 单元格即可打开行为编辑器（没有行为的点显示 **+ 添加**）。编辑器按所选 type 的每个参数给出输入框，另有编辑整个 spec 的 **Advanced: YAML** 模式。**应用** 会修改运行中的配置（未保存标记亮起，写入文件用 **文件 > 保存**）；选择 **none** 即移除行为。
+
+| 点的 datatype | 可用行为 |
+|---|---|
+| `uint16` / `int16` / `uint32` / `int32` / `uint64` / `int64` / `float32` / `float64`（含带 scale 的） | 全部 |
+| `bool`（线圈、离散输入）、`bit`（共享寄存器中的位） | `pulse`、`expr`、`follow` |
+| `string`、`enum`、`sunspec_sf` | 不可编辑（单元格只读） |
+
+`PUT /api/devices/{device}/points/{point}/behavior`（见 [HTTP API](http-api.md)）执行同样的规则，违反规则的调用返回 400 及原因。
+
+对由模板创建的设备，编辑不会修改模板本身，而是作为该设备的点覆盖保存：
+
+```yaml
+- name: env-1
+  unit_id: 3
+  template: env_sensor
+  points:
+    - name: temperature
+      behavior: {type: random, min: 18, max: 26}
+    - name: humidity
+      behavior: {type: none}   # 在此设备上去掉模板的行为
+```
+
+行为编辑不在撤销栏的范围内；请重新打开编辑器改回。
+
 ## 模板
 
 模板自动分配地址并生成设备的点表，还可通过 `params` 把设备关联起来（例如 PCS 引用对应的 BMS）。
