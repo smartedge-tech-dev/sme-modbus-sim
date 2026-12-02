@@ -27,7 +27,7 @@ def _lines(tmp_path: Path, body: str, name: str = "sim.yaml") -> list:
     p = _write(tmp_path, body, name)
     with pytest.raises(ConfigError) as ei:
         load_file_checked(p)
-    return str(ei.value).splitlines()
+    return ei.value.text(str(p)).splitlines()  # str() has no file name (sme-sim-common#23)
 
 
 def test_type_instead_of_datatype(tmp_path):
@@ -116,7 +116,7 @@ def test_cli_validate_and_run_print_located_lines(tmp_path, capsys):
     p = _write(tmp_path, HEAD + "      - {name: a, table: holding, address: 0, type: uint16}\n")
     assert main(["validate", str(p)]) == 2
     err = capsys.readouterr().err
-    assert f"{p}: invalid\n{p}:7: devices[PCS-1].points[a].type:" in err
+    assert f"{p}: invalid, 1 error(s)\n{p}:7: devices[PCS-1].points[a].type:" in err
     assert main(["-c", str(p)]) == 2
     err = capsys.readouterr().err
     assert f"config error: {p}: 1 error(s)\n{p}:7: devices[PCS-1].points[a].type:" in err
@@ -154,6 +154,6 @@ def test_web_put_config_located(client: TestClient):
     assert body["detail"].startswith("line 7: devices[PCS-1].points[a].type: Extra inputs are not permitted")
     assert body["errors"] == [body["detail"]]
     (d,) = body["error_details"]
-    assert d["sheet"] == "config" and d["line"] == 7 and d["path"] == "devices.0.points.0.type"
+    assert d["sheet"] == "config" and d["line"] == 7 and d["path"] == "devices[PCS-1].points[a].type"
     r = client.put("/api/config", content="listeners: [\n")
     assert r.status_code == 400 and r.json()["detail"].startswith("line ") and "YAML syntax error" in r.json()["detail"]

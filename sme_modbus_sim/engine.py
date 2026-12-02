@@ -38,7 +38,7 @@ from sme_sim_common.engine import BaseEngine
 
 from . import __version__
 from .behaviors import Behavior, ident, make_behavior
-from .config import BIT_TABLES, DeviceConfig, IdentificationConfig, ListenerConfig, PointConfig, SERIAL_TYPES, SimConfig, dump_yaml, register_count
+from .config import BIT_TABLES, DeviceConfig, IdentificationConfig, ListenerConfig, PointConfig, SERIAL_TYPES, SimConfig, register_count
 from .faults import FaultManager
 from .protocol import datatypes as dtypes
 from .protocol.constants import ExceptionCode
@@ -488,16 +488,11 @@ class Engine(BaseEngine):
         self.state = self.devices = state
         self._last = {}
 
-    def dump_config(self, config: SimConfig) -> str:
-        # A template point override (own point without ``table``) is dumped with only the keys it sets: the
-        # model defaults (scale 1.0, offset 0.0, ...) would otherwise be written out and, read back, override the
-        # template's values (e.g. a 0.1 scale) - found with the behavior editor's template overrides.
-        data = config.model_dump(exclude_none=True)
-        for dev, d in zip(config.devices, data.get("devices", [])):
-            if dev.template and d.get("points"):
-                d["points"] = [q if p.table else p.model_dump(exclude_unset=True, exclude_none=True)
-                               for p, q in zip(dev.points, d["points"])]
-        return dump_yaml(data)
+    # Saving (issue #35, sme-sim-common#21): ``dump_config`` is not overridden, so common merges the fields that
+    # were set into the current config text (comments, key order and style of unchanged nodes stay; defaults are
+    # not spelled out - which also keeps a template point override to the keys it sets, e.g. no scale 1.0 over
+    # the template's 0.1). List items are matched by these keys.
+    yaml_identity_keys = {"listeners": "id", "devices": "name", "devices[].points": "name"}
 
     def _listener_addr(self, lc) -> Tuple[str, int]:
         o = self.listener_overrides.get(lc.id, {})

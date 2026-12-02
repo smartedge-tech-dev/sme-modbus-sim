@@ -80,8 +80,9 @@ def test_bit_points_take_pulse_expr_follow_only(client, point, kind):
         assert r.status_code == 200, r.text
         assert client.engine.devices["D"].by_name[point].behavior_type == kind
     else:
-        assert r.status_code == 400
-        assert "not allowed on" in r.json()["detail"] and "pulse, expr, follow" in r.json()["detail"]
+        assert r.status_code == 400  # behavior_kinds of the targets hook (sme-sim-common#20)
+        assert f"does not take behavior type {kind!r}" in r.json()["detail"]
+        assert "(allowed: pulse, expr, follow)" in r.json()["detail"]
         assert client.engine.devices["D"].by_name[point].behavior_type is None
 
 
@@ -89,15 +90,27 @@ def test_bit_points_take_pulse_expr_follow_only(client, point, kind):
 @pytest.mark.parametrize("spec", [ALL["expr"], ALL["sine"], None])
 def test_string_enum_sf_are_refused(client, point, spec):
     r = put(client, "D", point, spec)
-    assert r.status_code == 400
+    assert r.status_code == 409  # listed with editable: false (sme-sim-common#20)
     assert "cannot be edited" in r.json()["detail"]
     assert client.engine.dirty is False
 
 
 def test_rest_yaml_bypass_is_refused_too(client):
     r = client.put("/api/devices/D/points/c/behavior", json={"yaml": "type: sine\nmin: 0\nmax: 1\n"})
-    assert r.status_code == 400 and "'sine' is not allowed on bool points" in r.json()["detail"]
+    assert r.status_code == 400 and "does not take behavior type 'sine'" in r.json()["detail"]
     assert put(client, "D", "nope", ALL["expr"]).status_code == 404
+
+
+def test_behavior_targets_list_kinds_and_reasons(client):
+    body = client.get("/api/devices/D/behavior-targets").json()
+    targets = {t["point"]: t for t in body["targets"]}
+    assert set(targets) == {"u16", "i32", "f32s", "u64", "c", "di", "b0", "s", "mode", "sf"}
+    assert sorted(body["points"]) == ["b0", "c", "di", "f32s", "i32", "u16", "u64"]
+    assert targets["u16"] == {"point": "u16", "editable": True}  # numeric: every behavior type
+    assert targets["c"]["behavior_kinds"] == ["pulse", "expr", "follow"] and targets["c"]["editable"]
+    for name in ("s", "mode", "sf"):
+        assert targets[name]["editable"] is False and "cannot be edited" in targets[name]["reason"]
+        assert "behavior_kinds" not in targets[name]
 
 
 def test_point_info_tells_the_ui_what_is_editable(client):

@@ -127,8 +127,8 @@ WebSocket はトレースを最大 1 秒に 1 回、1 メッセージ最大 100 
 | `GET` | `/api/devices/{name}/config` | そのデバイスの設定（YAML） |
 | `PUT` | `/api/devices/{name}/config` | 本文の YAML でそのデバイスを置き換え（名前の変更も可） |
 
-変更はすべて検証のうえ、`PUT /api/config` と同じ再読込で反映されます。実行中の設定はモデルから書き直されます
-（指定したキーのみ残り、YAML のコメントは失われます）。ファイルへの保存は `POST /api/config/save` です。
+変更はすべて検証のうえ、`PUT /api/config` と同じ再読込で反映されます。実行中の設定はその場で更新されます
+（指定したキーのみ書かれ、変更のない部分のコメントとレイアウトは残ります）。ファイルへの保存は `POST /api/config/save` です。
 エラー：`404` 不明なデバイス、`409` 名前の重複、`400` 検証エラー（pydantic のエラーを `field: message` で列挙）。
 [デバイス管理](device-management.md) を参照してください。
 
@@ -176,4 +176,4 @@ WebSocket はトレースを最大 1 秒に 1 回、1 メッセージ最大 100 
 | `PUT` | `/api/devices/{device}/points/{point}/behavior` | 点の挙動を設定：`{"behavior": {...}}`、`{"behavior": null}`（削除）、`{"yaml": "type: sine
 ..."}` |
 
-spec はパラメータスキーマ、次に点の datatype で検査されます（数値型：全 type、`bool` / `bit`：`pulse`・`expr`・`follow`、`string` / `enum` / `sunspec_sf`：拒否）。拒否時は 400 で `detail` に理由、未知のデバイス・点は 404。変更はデバイス編集と同じく実行中の構成に反映されてリロードされ（未保存マーク点灯、ファイルへは **ファイル > 保存**）、テンプレートのデバイスではそのデバイスの点オーバーライドとして保存されます（応答の `"override": true`）。スナップショットの各点には `behavior_spec`（spec 全体）と `behavior_edit`（`"all"`・`"bit"`・`null`）が付きます。
+spec はパラメータスキーマ、次に点の datatype で検査されます（数値型：全 type、`bool` / `bit`：`pulse`・`expr`・`follow`、`string` / `enum` / `sunspec_sf`：拒否）。その点が受け付けない type は 400（許可される type を列挙）、`string` / `enum` / `sunspec_sf` の点は 409 で `detail` に理由、未知のデバイス・点は 404。`GET /api/devices/{device}/behavior-targets` は挙動を設定できる点（`points`）と、点ごとの `targets: [{point, editable, behavior_kinds?, reason?}]` を返します。変更はデバイス編集と同じく実行中の構成に反映されてリロードされ（未保存マーク点灯、ファイルへは **ファイル > 保存**）、テンプレートのデバイスではそのデバイスの点オーバーライドとして保存されます（応答の `"override": true`）。スナップショットの各点には `behavior_spec`（spec 全体）と `behavior_edit`（`"all"`・`"bit"`・`null`）が付きます。

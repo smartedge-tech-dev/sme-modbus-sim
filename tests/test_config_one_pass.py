@@ -11,7 +11,7 @@ def _lines(tmp_path: Path, body: str) -> list:
     p.write_text(body, encoding="utf-8")
     with pytest.raises(ConfigError) as ei:
         load_file_checked(p)
-    return str(ei.value).splitlines()
+    return ei.value.text(str(p)).splitlines()  # str() has no file name (sme-sim-common#23)
 
 
 def test_field_error_and_unknown_template_in_one_pass(tmp_path):
