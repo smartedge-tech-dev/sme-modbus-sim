@@ -17,7 +17,6 @@ from typing import Any, Dict, List, Optional
 import yaml
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
-from pydantic import BaseModel
 from sme_sim_common.behaviors import ReplayTable
 from sme_sim_common.templates import NAME_RE
 from sme_sim_common.web import bad, make_base_app
@@ -35,13 +34,15 @@ from .engine import Engine, behavior_kinds
 STATIC = Path(__file__).resolve().parent / "static"
 
 
-class WriteReq(BaseModel):
-    value: Any
-
-
-class BulkWriteReq(BaseModel):
-    writes: List[Dict[str, Any]]
-    atomic: bool = False
+async def write_body(request: Request) -> Dict[str, Any]:
+    """The request body as a JSON object; anything else is a 400 in the ``bad()`` shape (not FastAPI's 422)."""
+    try:
+        body = await request.json()
+    except ValueError:
+        raise bad(400, "request body is not valid JSON") from None
+    if not isinstance(body, dict):
+        raise bad(400, "request body must be a JSON object")
+    return body
 
 
 def next_free_unit(cfg: SimConfig, listeners: List[str]) -> Optional[int]:
@@ -81,20 +82,33 @@ def modbus_router(engine: Engine, config_path: Optional[str | Path] = None) -> A
         return {"device": device, "point": point, "history": engine.history(device, point)}
 
     @r.post("/api/devices/{device}/points/{point}/write")
-    async def write_point(device: str, point: str, req: WriteReq):
+    async def write_point(device: str, point: str, request: Request):
         point_or_404(device, point)
+        body = await write_body(request)
+        if "value" not in body:
+            raise bad(400, "missing field 'value'")
         try:
-            value = engine.set_point(device, point, req.value)
+            value = engine.set_point(device, point, body["value"])
         except (ValueError, TypeError) as e:
             raise bad(400, e) from None
         return {"device": device, "point": point, "value": value}
 
     @r.post("/api/write")
-    async def bulk_write(req: BulkWriteReq):
+    async def bulk_write(request: Request):
         """Many points in one request (one event, one broadcast). Points that do not exist or reject their value
-        are skipped and listed; with ``atomic`` nothing is written then (400)."""
-        res = engine.set_points(req.writes, atomic=req.atomic)
-        if req.atomic and res["skipped"]:
+        are skipped and listed; with ``atomic`` nothing is written then (400). A malformed body (``writes`` not
+        a list of objects, ``atomic`` not a boolean) is a 400 before anything is written."""
+        body = await write_body(request)
+        writes, atomic = body.get("writes"), body.get("atomic", False)
+        if not isinstance(writes, list):
+            raise bad(400, "'writes' must be a list of {device, point, value} objects")
+        bad_items = [i for i, w in enumerate(writes) if not isinstance(w, dict)]
+        if bad_items:
+            raise bad(400, f"'writes' item(s) {bad_items} must be {{device, point, value}} objects")
+        if not isinstance(atomic, bool):
+            raise bad(400, "'atomic' must be true or false")
+        res = engine.set_points(writes, atomic=atomic)
+        if atomic and res["skipped"]:
             raise bad(400, f"{len(res['skipped'])} write(s) rejected, nothing written",
                       errors=[f"{s['device']}/{s['point']}: {s['reason']}" for s in res["skipped"]])
         return res
