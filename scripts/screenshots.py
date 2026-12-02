@@ -37,6 +37,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "assets" / "screenshots"
 LANGS = ("en", "ja", "zh")
 VIEWPORT = {"width": 1440, "height": 860}
+LOCALES = {"en": "en-GB", "ja": "ja-JP", "zh": "zh-CN"}  # 24-hour timestamps in the trace
 STORAGE = "sme-modbus-sim"  # data-storage prefix of static/index.html
 
 
@@ -112,7 +113,7 @@ def poller(stop: threading.Event) -> None:
             c.read_input_registers(0, count=8, device_id=1)
             c.read_input_registers(0, count=4, device_id=2)
             c.read_input_registers(0, count=16, device_id=3)
-            c.read_coils(0, count=2, device_id=1)
+            c.read_coils(0, count=1, device_id=1)  # PCS-1 has one coil (run_command)
         except Exception:  # noqa: BLE001 - injected faults make some requests fail on purpose
             c.close()
         stop.wait(1.0)
@@ -143,6 +144,8 @@ def select(page: Page, device: str) -> None:
 
 def trend(page: Page, point: str) -> None:
     page.locator(f"#points tr[data-k='{point}']").first.click()
+    # clicking scrolls the point table; reset so it starts at its first row
+    page.locator("#points").evaluate("e => { for (let n = e; n; n = n.parentElement) n.scrollTop = 0 }")
     page.wait_for_timeout(1500)
 
 
@@ -194,7 +197,7 @@ def overview(page: Page) -> None:
 
 
 def run_lang(browser, lang: str) -> None:
-    page = browser.new_page(viewport=VIEWPORT)
+    page = browser.new_page(viewport=VIEWPORT, locale=LOCALES[lang])
     open_ui(page, lang)
 
     # 1. overview: device list, live registers, SOC trend of the discharging battery, protocol trace
@@ -233,14 +236,14 @@ def run_lang(browser, lang: str) -> None:
     page.close()
 
     if lang == "ja":  # wide shot for the company website's open-source page
-        page = browser.new_page(viewport={"width": 1600, "height": 960})
+        page = browser.new_page(viewport={"width": 1600, "height": 960}, locale=LOCALES[lang])
         open_ui(page, lang)
         overview(page)
         shoot(page, lang, "overview-wide")
         page.close()
 
     if lang == "en":
-        page = browser.new_page(viewport=VIEWPORT, color_scheme="dark")
+        page = browser.new_page(viewport=VIEWPORT, locale=LOCALES[lang], color_scheme="dark")
         open_ui(page, lang, theme="dark")
         overview(page)
         shoot(page, lang, "overview-dark")
