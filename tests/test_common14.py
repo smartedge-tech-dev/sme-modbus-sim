@@ -93,6 +93,26 @@ def test_device_delete_undo_restores_position(cfg_file):
         assert c.post(f"/api/undo/{r.json()['undo']}").status_code == 404, "a token is used once"
 
 
+
+def test_device_delete_undo_after_another_edit_restores_text(tmp_path):
+    """sme-sim-common#52: undoing a delete after a later edit puts the device back as written (comment, quoted
+    number, spelled-out default), because ``Engine.yaml_normalize`` makes coerced / default values compare equal."""
+    text = CONFIG.replace("unit_id: 1\n", "unit_id: \"1\"   # quoted\n    byte_order: big\n", 1).replace(
+        "value: 5}", "value: \"5\", scale: 1.0}  # pt") + (
+        "  - name: F\n    unit_id: 3\n    points:\n      - {name: r, table: holding, address: 0, datatype: uint16}\n")
+    block = text.split("  - name: E")[0].split("devices:\n")[1]
+    p = tmp_path / "site.yaml"
+    p.write_text(text, encoding="utf-8")
+    engine = Engine(parse_text(text), tmp_path, config_text=text, config_path=str(p),
+                    listener_overrides={"tcp1": {"host": "127.0.0.1", "port": 0}})
+    with TestClient(create_app(engine, str(p))) as c:
+        token = c.delete("/api/devices/D").json()["undo"]
+        assert c.delete("/api/devices/F").status_code == 200
+        assert c.post(f"/api/undo/{token}").status_code == 200
+        assert [d.name for d in engine.config.devices] == ["D", "E"]
+        assert block in engine.config_text, engine.config_text
+
+
 # ---- D: structured import errors
 
 def test_csv_import_errors_are_structured(cfg_file):
