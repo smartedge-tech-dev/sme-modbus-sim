@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Config errors are reported in one pass (#19): `validate`, `run` and `PUT /api/config` no longer stop at the first validation level. A field error no longer hides an unknown `template:`, address overlaps, duplicate point / device names, `unit_id` / host:port clashes or unknown listener references elsewhere in the file, and all top-level problems are listed at once instead of one per run. Unknown templates get a hint and the device's YAML line.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added

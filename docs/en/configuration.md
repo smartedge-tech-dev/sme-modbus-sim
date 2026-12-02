@@ -242,7 +242,9 @@ a register. A float32 of 1.0 (0x3F800000) is sent as:
 mistakes (unquoted `ON` / `OFF`, `type:` instead of `datatype:`, misspelled keys, address overlap or out of range,
 duplicate `unit_id` / device name / listener port). List items in the path are named by their `name` / `id`
 (`devices[PCS-1].points[p_setpoint].datatype`); the line number is found on a best-effort basis and left out when
-it cannot be determined (e.g. a point that only comes from a template).
+it cannot be determined (e.g. a point that only comes from a template). Errors are reported in one pass: a field
+error does not hide an unknown `template:`, address overlaps, duplicate names / `unit_id` or unknown listener
+references elsewhere in the file (these are checked on the parts that are valid).
 
 ```text
 site.yaml: invalid
