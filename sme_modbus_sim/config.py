@@ -8,12 +8,14 @@ Addresses are 0-based protocol addresses.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Union
 
 from pydantic import ConfigDict, Field, field_validator, model_validator
 from sme_sim_common import config as _common
 from sme_sim_common.behaviors import ENGINE_NAMES, check_point_names, reserved_names
+from .protocol.datatypes import _INT_RANGE
 from .protocol.pty_port import PTY_PORT, pty_supported
 from sme_sim_common.config import StrictModel, atomic_write_text, dump_yaml, replace_yaml_block
 
@@ -284,7 +286,52 @@ class PointConfig(_Model):
             raise ValueError(f"{where}: scale_ref needs an integer datatype ({', '.join(SCALE_REF_TYPES)})")
         if self.nullable and dt in ("bit", "string"):
             raise ValueError(f"{where}: nullable is not valid with datatype {dt}")
+        problem = value_problem(self)
+        if problem:
+            raise ValueError(f"{where}: {problem}")
         return self
+
+
+_FLOAT32_MAX = 3.4028234663852886e38
+
+
+def value_problem(p: PointConfig) -> Optional[str]:
+    """Why the initial ``value`` of a numeric point is out of range, or ``None`` (issue #45).
+
+    Out of range = outside ``min`` / ``max``, or a raw value (after ``scale`` / ``offset``) that does not fit the
+    datatype; the engine would otherwise clamp it silently at start. Non-numeric values (labels, ``null``, text
+    the engine rejects later) and points whose scale comes from ``scale_ref`` (known only at run time) are left out
+    of the datatype check.
+    """
+    v, dt = p.value, p.datatype
+    if dt in (None, "bool", "bit", "string") or v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, str):
+        if p.labels and v in p.labels.values():
+            return None  # an enum label: always a valid raw value
+        try:
+            v = float(v)
+        except ValueError:
+            return None
+    if not isinstance(v, (int, float)) or (isinstance(v, float) and not math.isfinite(v)):
+        return None
+    if p.min is not None and v < p.min:
+        return f"value {v} is below min {p.min}"
+    if p.max is not None and v > p.max:
+        return f"value {v} is above max {p.max}"
+    enc = {"enum": "uint16", "sunspec_sf": "int16"}.get(dt, dt)
+    if p.scale_ref is not None:
+        return None
+    scaled = p.scale != 1 or p.offset != 0
+    how = f" (scale {p.scale}, offset {p.offset})" if scaled else ""
+    if enc in _INT_RANGE:
+        lo, hi = _INT_RANGE[enc]
+        raw = int(v) if isinstance(v, int) and not scaled else round((float(v) - p.offset) / p.scale)
+        if not lo <= raw <= hi:
+            return f"value {v} does not fit {enc} ({lo}..{hi}){how}" + (f": raw {raw}" if scaled else "")
+    elif enc == "float32" and abs((float(v) - p.offset) / p.scale) > _FLOAT32_MAX:
+        return f"value {v} does not fit float32{how}"
+    return None
 
 
 def register_count(p: PointConfig) -> int:
@@ -397,18 +444,19 @@ def config_problems(listeners: List[ListenerConfig], devices: List[DeviceConfig]
     dup = sorted({i for i in ids if ids.count(i) > 1})
     if dup:
         out.append(f"duplicate listener id: {dup}")
-    eps = [(l.host, l.port, l.type == "udp") for l in listeners if l.type not in SERIAL_TYPES]
-    dup_ep = sorted({f"{h}:{p}" + ("/udp" if u else "") for h, p, u in eps if eps.count((h, p, u)) > 1})
-    if dup_ep:
-        out.append(f"listeners share the same host:port: {dup_ep}")
-    ports = [str(l.port) for l in listeners if l.type in SERIAL_TYPES and l.port != PTY_PORT]
-    dup_port = sorted({p for p in ports if ports.count(p) > 1})
-    if dup_port:
-        out.append(f"serial listeners share the same port: {dup_port}")
-    links = [l.link for l in listeners if l.link]
-    dup_link = sorted({k for k in links if links.count(k) > 1})
-    if dup_link:
-        out.append(f"pty listeners share the same link: {dup_link}")
+    # one message per clash, naming the later listener first so the error points at its line (issue #45)
+    def clashes(keyed: List[tuple], what: str) -> None:
+        first: Dict[Any, str] = {}
+        for key, lid in keyed:
+            if key in first:
+                out.append(f"listener {lid!r} and {first[key]!r} share the same {what} {key}")
+            else:
+                first[key] = lid
+
+    clashes([(f"{l.host}:{l.port}" + ("/udp" if l.type == "udp" else ""), l.id)
+             for l in listeners if l.type not in SERIAL_TYPES], "host:port")
+    clashes([(str(l.port), l.id) for l in listeners if l.type in SERIAL_TYPES and l.port != PTY_PORT], "port")
+    clashes([(l.link, l.id) for l in listeners if l.link], "link")
     names = [d.name for d in devices]
     dup = sorted({n for n in names if names.count(n) > 1})
     if dup:
@@ -418,6 +466,8 @@ def config_problems(listeners: List[ListenerConfig], devices: List[DeviceConfig]
         for lid in (list(d.listeners) if d.listeners is not None else known):
             if lid not in known:
                 out.append(f"device {d.name!r}: unknown listener {lid!r} (known: {', '.join(known)})")
+                continue
+            if d.unit_id is None:  # stand-in for a device that failed validation (config_errors)
                 continue
             key = (lid, d.unit_id)
             if key in seen:
@@ -433,9 +483,15 @@ def config_problems(listeners: List[ListenerConfig], devices: List[DeviceConfig]
     reserved = reserved_names()
     for d in devices:  # template / override / address layout errors surface at load time
         try:
-            check_point_names(d.name, [p.name for p in expand_device(d)], reserved)
+            points = expand_device(d)
+            check_point_names(d.name, [p.name for p in points], reserved)
         except ValueError as e:
             out.append(str(e))
+            continue
+        for p in points:  # merged template overrides (own points are checked by PointConfig)
+            problem = value_problem(p)
+            if problem:
+                out.append(f"{d.name}/{p.name}: {problem}")
     return out
 
 

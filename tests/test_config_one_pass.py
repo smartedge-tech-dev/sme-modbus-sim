@@ -20,9 +20,9 @@ def test_field_error_and_unknown_template_in_one_pass(tmp_path):
             "      - {name: p, table: holding, address: 0, datatype: uint16, bogus: 1}\n")
     lines = _lines(tmp_path, body)
     assert len(lines) == 2, lines
-    assert ":8: devices[PCS-1].points[p].bogus: Extra inputs are not permitted" in lines[0]
-    assert ":4: devices[PCS-1]: PCS-1: unknown template 'nosuch'" in lines[1]
-    assert "hint: 'templates' lists" in lines[1]
+    assert ":4: devices[PCS-1]: unknown template 'nosuch'" in lines[0]  # line order, no repeated name (#45)
+    assert "hint: 'templates' lists" in lines[0]
+    assert ":8: devices[PCS-1].points[p].bogus: Extra inputs are not permitted" in lines[1]
 
 
 def test_point_error_does_not_hide_cross_device_checks(tmp_path):
@@ -36,8 +36,8 @@ def test_point_error_does_not_hide_cross_device_checks(tmp_path):
     lines = _lines(tmp_path, body)
     text = "\n".join(lines)
     assert "devices[A].points[p].address" in text
-    assert "listeners share the same host:port" in text
-    assert "devices[B]: B: unknown template 'nosuch'" in text
+    assert ":3: listeners[tcp2]: listener 'tcp2' and 'tcp1' share the same host:port 0.0.0.0:5020" in text
+    assert "devices[B]: unknown template 'nosuch'" in text
     assert "devices[C]: device 'C': unknown listener 'nope'" in text
     assert "devices[C].points[y]: C/y: holding 1..1 overlaps 'x'" in text
     assert len(lines) == 5 and len(set(lines)) == 5, lines

@@ -349,7 +349,7 @@ def main(argv=None) -> int:
         engine = Engine(cfg, Path(path).resolve().parent if path else None, config_text=text, config_path=path,
                         seed=args.seed)
     except ConfigError as e:  # one located line per error (issue #19)
-        print(f"config error: {path}: {len(e.errors)} error(s)\n{e.text(str(path))}", file=sys.stderr)
+        print(f"{path}: invalid, {len(e.errors)} error(s)\n{e.text(str(path))}", file=sys.stderr)
         return 2
     except Exception as e:
         print(f"config error: {e}", file=sys.stderr)
