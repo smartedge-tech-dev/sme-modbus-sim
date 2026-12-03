@@ -6,6 +6,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-03
+
+### Fixed
+
+- License compliance (#67): new `THIRD-PARTY-NOTICES` listing the third-party components of each distribution (runtime dependencies, SunSpec model definitions, CPython and the PyInstaller bootloader in the Windows exe, uvloop and the `python:3.12-slim` Debian base image in the Docker image). `scripts/third_party_licenses.py` generates the full license texts (`THIRD-PARTY-LICENSES.txt`, including httptools' vendored licenses, the pydantic-core / watchfiles SBOMs and CPython's LICENSE) for the platform being built.
+- The Windows exe bundles `LICENSE`, `THIRD-PARTY-NOTICES` and `THIRD-PARTY-LICENSES.txt`; the GitHub Release attaches them next to the exe. The Docker image ships them in `/app`.
+
+### Changed
+
+- Copyright holder is `smartedge-tech.com` in `LICENSE` and in the web UI footer (`© 2026 smartedge-tech.com · MIT License · v<version>`) (#67).
+- Package metadata uses `license = "MIT"` and `license-files` (`LICENSE`, `THIRD-PARTY-NOTICES`, the SunSpec `LICENSE`), requires `setuptools>=77`, and drops the deprecated `License ::` classifier, so `python -m build` no longer warns (#67). CI checks that the wheel and sdist carry the license files.
+- README and docs License section: third-party components and the SunSpec Apache-2.0 license (#67).
+
 ## [0.6.0] - 2026-12-02
 
 ### Changed
