@@ -14,12 +14,19 @@ RUN apt-get update \
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --prefix=/install -r /tmp/requirements.txt
 
-# Full license texts of what was just installed for this architecture (uvloop included) and of CPython (#67)
+# Full license texts of what was just installed for this architecture (uvloop included) and of CPython (#67),
+# by sme-sim-common's generator. sme_sim_common is only installed under /install, so PYTHONPATH points at that
+# site-packages; the generator needs nothing else (stdlib plus pip's vendored packaging). The --include /
+# --fallback-dir paths are relative to /src, as in the exe build.
 COPY LICENSE /src/LICENSE
 COPY sme_modbus_sim/data/sunspec/LICENSE /src/sme_modbus_sim/data/sunspec/LICENSE
-COPY scripts/third_party_licenses.py /src/scripts/third_party_licenses.py
 COPY scripts/licenses /src/scripts/licenses
-RUN python /src/scripts/third_party_licenses.py -r /tmp/requirements.txt --prefix /install \
+WORKDIR /src
+RUN PYTHONPATH="$(python -c 'import sysconfig; print(sysconfig.get_path("purelib", vars={"base": "/install"}))')" \
+    python -m sme_sim_common.third_party_licenses -r /tmp/requirements.txt --prefix /install \
+        --include "SME ModbusSim (MIT)=LICENSE" \
+        --include "SunSpec model definitions (Apache-2.0)=sme_modbus_sim/data/sunspec/LICENSE" \
+        --fallback-dir scripts/licenses --name "SME ModbusSim" \
         -o /licenses/THIRD-PARTY-LICENSES.txt
 
 

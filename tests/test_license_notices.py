@@ -50,7 +50,13 @@ def test_notices_cover_distributions():
 
 def test_generator_collects_full_texts(tmp_path):
     out = tmp_path / "THIRD-PARTY-LICENSES.txt"
-    subprocess.run([sys.executable, str(ROOT / "scripts" / "third_party_licenses.py"), "-o", str(out)], check=True)
+    subprocess.run(
+        [sys.executable, "-m", "sme_sim_common.third_party_licenses", "-r", "requirements.txt",
+         "--include", "SME ModbusSim (MIT)=LICENSE",
+         "--include", "SunSpec model definitions (Apache-2.0)=sme_modbus_sim/data/sunspec/LICENSE",
+         "--fallback-dir", "scripts/licenses", "--name", "SME ModbusSim", "-o", str(out)],
+        check=True, cwd=ROOT,
+    )
     text = out.read_text(encoding="utf-8")
     for needle in ("SME ModbusSim (MIT)", "SunSpec model definitions (Apache-2.0)", "fastapi ", "uvicorn ",
                    "pyserial ", "scripts/licenses/pyserial.txt", "sboms/", "PSF-2.0"):
