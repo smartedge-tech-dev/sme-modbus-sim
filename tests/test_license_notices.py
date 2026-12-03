@@ -14,11 +14,16 @@ def test_license_copyright_holder():
     assert f"Copyright (c) 2026 {HOLDER}" in (ROOT / "LICENSE").read_text(encoding="utf-8")
 
 
-def test_footer_copyright_override():
+def test_footer_copyright_follows_common():
+    """The footer / About copyright is sme-sim-common's default (sme-sim-common#62): app.js does not override it,
+    and that default names the copyright holder in every UI language."""
     js = (ROOT / "sme_modbus_sim" / "static" / "app.js").read_text(encoding="utf-8")
-    m = re.search(r'^\s*copyright:\s*"([^"]+)"', js, re.MULTILINE)
-    assert m, "PRODUCT.copyright is missing from app.js"
-    assert m.group(1) == f"© {{year}} {HOLDER} · {{license}} License · v{{version}}"
+    assert not re.search(r"^\s*copyright:", js, re.MULTILINE), "app.js should not override PRODUCT.copyright"
+    import sme_sim_common
+
+    shell = (Path(sme_sim_common.__file__).parent / "static" / "shell" / "shell.js").read_text(encoding="utf-8")
+    defaults = re.findall(r'"shell\.footer\.copyright":\s*"([^"]+)"', shell)
+    assert len(defaults) == 3 and all(HOLDER in d for d in defaults), defaults
 
 
 def test_pyproject_license_metadata():
