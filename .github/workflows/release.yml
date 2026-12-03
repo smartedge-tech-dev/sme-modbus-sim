@@ -54,9 +54,14 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements.txt pyinstaller
       - run: pyinstaller packaging/sme-modbus-sim.spec --noconfirm
+      # The spec bundles LICENSE, THIRD-PARTY-NOTICES and the THIRD-PARTY-LICENSES.txt it generated (#67);
+      # the same three files are attached to the release next to the exe.
       - name: Rename artifact with version
         shell: bash
-        run: mv dist/sme-modbus-sim.exe "dist/sme-modbus-sim-${GITHUB_REF_NAME}-windows.exe"
+        run: |
+          mv dist/sme-modbus-sim.exe "dist/sme-modbus-sim-${GITHUB_REF_NAME}-windows.exe"
+          cp LICENSE THIRD-PARTY-NOTICES dist/
+          cp build/third-party/THIRD-PARTY-LICENSES.txt "dist/sme-modbus-sim-${GITHUB_REF_NAME}-THIRD-PARTY-LICENSES-windows.txt"
       - name: Extract release notes from CHANGELOG.md
         id: notes
         shell: bash
@@ -80,7 +85,11 @@ jobs:
           fi
       - uses: softprops/action-gh-release@v2
         with:
-          files: dist/sme-modbus-sim-*-windows.exe
+          files: |
+            dist/sme-modbus-sim-*-windows.exe
+            dist/sme-modbus-sim-*-THIRD-PARTY-LICENSES-windows.txt
+            dist/LICENSE
+            dist/THIRD-PARTY-NOTICES
           body_path: ${{ steps.notes.outputs.found == 'true' && 'release-notes.md' || '' }}
           generate_release_notes: ${{ steps.notes.outputs.found != 'true' }}
           prerelease: ${{ contains(github.ref_name, '-') }}
