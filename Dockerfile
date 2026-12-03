@@ -14,6 +14,14 @@ RUN apt-get update \
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --prefix=/install -r /tmp/requirements.txt
 
+# Full license texts of what was just installed for this architecture (uvloop included) and of CPython (#67)
+COPY LICENSE /src/LICENSE
+COPY sme_modbus_sim/data/sunspec/LICENSE /src/sme_modbus_sim/data/sunspec/LICENSE
+COPY scripts/third_party_licenses.py /src/scripts/third_party_licenses.py
+COPY scripts/licenses /src/scripts/licenses
+RUN python /src/scripts/third_party_licenses.py -r /tmp/requirements.txt --prefix /install \
+        -o /licenses/THIRD-PARTY-LICENSES.txt
+
 
 FROM python:3.12-slim
 
@@ -30,6 +38,9 @@ COPY --from=builder /install /usr/local
 WORKDIR /app
 COPY sme_modbus_sim ./sme_modbus_sim
 COPY configs ./configs
+# MIT license, third-party notices (incl. the python:3.12-slim / Debian base image) and full license texts
+COPY LICENSE THIRD-PARTY-NOTICES ./
+COPY --from=builder /licenses/THIRD-PARTY-LICENSES.txt ./
 # `sme-modbus-sim ...` works in the image too (e.g. `sme-modbus-sim validate FILE`), from any working directory
 RUN printf '#!/bin/sh\nexec python -m sme_modbus_sim "$@"\n' > /usr/local/bin/sme-modbus-sim \
     && chmod +x /usr/local/bin/sme-modbus-sim

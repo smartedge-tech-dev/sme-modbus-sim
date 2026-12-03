@@ -11,6 +11,8 @@ const PRODUCT = {
   tagline: "MODBUS DEVICE SIMULATOR",
   license: "MIT",
   year: 2026,
+  // Copyright holder (#67); plain text with the shell placeholders, replaces the "{product} contributors" default
+  copyright: "© {year} smartedge-tech.com · {license} License · v{version}",
   links: {
     repo: REPO_URL,
     docs: `${REPO_URL}#readme`,
