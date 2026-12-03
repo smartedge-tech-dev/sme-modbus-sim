@@ -13,9 +13,14 @@ root = os.path.abspath(os.path.join(SPECPATH, ".."))
 # PyInstaller bootloader and CPython. Regenerated on every build so it never lags behind the dependencies.
 third_party_licenses = os.path.join(root, "build", "third-party", "THIRD-PARTY-LICENSES.txt")
 subprocess.run(
-    [sys.executable, os.path.join(root, "scripts", "third_party_licenses.py"),
+    [sys.executable, "-m", "sme_sim_common.third_party_licenses",
+     "-r", "requirements.txt",
+     "--include", "SME ModbusSim (MIT)=LICENSE",
+     "--include", "SunSpec model definitions (Apache-2.0)=sme_modbus_sim/data/sunspec/LICENSE",
+     "--fallback-dir", "scripts/licenses", "--name", "SME ModbusSim",
      "--extra-dist", "pyinstaller", "-o", third_party_licenses],
     check=True,
+    cwd=root,  # the --include / --fallback-dir paths are relative and appear as such in the output
 )
 
 datas = [
